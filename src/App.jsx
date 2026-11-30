@@ -262,7 +262,7 @@ const whatsappInquiryUrl =
       id: `STU-${cleanEmail}`,
       email: cleanEmail,
       name: derivedName,
-      country: derivedCountry
+      country: derivedCountry,
       phone: derivedPhone,
     };
     try {
