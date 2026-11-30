@@ -243,6 +243,10 @@ const whatsappInquiryUrl =
     const cleanEmail = authForm.email.trim().toLowerCase();
     const existingApp = applications.find(
       (a) => a.student_email && a.student_email.toLowerCase() === cleanEmail
+      const derivedPhone =
+    authMode === 'signup'
+      ? (authForm.phone || '').trim()
+      : existingApp?.phone || (authForm.phone || '').trim();
     );
     const derivedName =
       authMode === 'signup'
@@ -258,13 +262,14 @@ const whatsappInquiryUrl =
       email: cleanEmail,
       name: derivedName,
       country: derivedCountry
+      phone: derivedPhone,
     };
     try {
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(userSession));
     } catch (_) {}
     setCurrentUser(userSession);
     setAppForm((prev) => ({ ...prev, currentCountry: derivedCountry }));
-    setAuthForm({ name: '', email: '', password: '', country: 'Canada' });
+    setAuthForm({ name: '', email: '', password: '', country: 'Canada', phone: '' });
     setAuthLoading(false);
     showToast(authMode === 'signup' ? 'Account Created!' : 'Login Successful', `Welcome, ${userSession.name}!`);
   };
@@ -298,6 +303,7 @@ if (missingMandatory.length > 0) {
       id: `OA-${Math.floor(100000 + Math.random() * 900000)}`,
       student_name: currentUser.name,
       student_email: currentUser.email,
+      phone: currentUser.phone || '',
       current_country: appForm.currentCountry,
       current_institution: appForm.currentInstitution || 'Current Onshore Institution',
       target_university: appForm.targetUniversity,
