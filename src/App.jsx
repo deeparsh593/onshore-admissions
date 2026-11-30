@@ -242,12 +242,13 @@ const whatsappInquiryUrl =
     setAuthLoading(true);
     const cleanEmail = authForm.email.trim().toLowerCase();
     const existingApp = applications.find(
-      (a) => a.student_email && a.student_email.toLowerCase() === cleanEmail
+      (a) => a.student_email && a.student_email.toLowerCase() === cleanEmail 
+        );
       const derivedPhone =
     authMode === 'signup'
       ? (authForm.phone || '').trim()
       : existingApp?.phone || (authForm.phone || '').trim();
-    );
+    
     const derivedName =
       authMode === 'signup'
         ? authForm.name.trim() || cleanEmail.split('@')[0]
