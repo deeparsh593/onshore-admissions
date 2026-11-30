@@ -1338,7 +1338,7 @@ if (missingMandatory.length > 0) {
   {submittingApp
     ? 'Submitting...'
     : !profileUpdated
-    ? 'Pehle Upar Profile Update Karein'
+    ? 'Update profile to continue'
     : 'Submit Application'}
 </button>
                     </form>
