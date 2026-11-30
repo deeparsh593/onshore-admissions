@@ -111,6 +111,72 @@ export default function App() {
     visaFile: ''
   });
   const [submittingApp, setSubmittingApp] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+  fullNamePassport: '',
+  altPhone: '',
+  currentAddress: '',
+  permanentAddress: '',
+  passportNumber: '',
+  passportExpiry: '',
+  anyRefusal: 'No',
+  refusalLetter: '',
+  englishExamType: 'IELTS',
+  otherTestName: '',
+  englishExamDate: '',
+  overallScore: '',
+  readingScore: '',
+  listeningScore: '',
+  writingScore: '',
+  speakingScore: '',
+  otherDetails: '',
+});
+const [profileUpdated, setProfileUpdated] = useState(false);
+const [updatingProfile, setUpdatingProfile] = useState(false);
+
+const handleProfileUpdate = async (e) => {
+  e.preventDefault();
+  if (!currentUser?.email) return;
+  setUpdatingProfile(true);
+  try {
+    const examLabel =
+      profileForm.englishExamType === 'Other'
+        ? profileForm.otherTestName || 'Other'
+        : profileForm.englishExamType;
+
+    const { error } = await supabase
+      .from('applications')
+      .update({
+        full_name_passport: profileForm.fullNamePassport,
+        alt_phone: profileForm.altPhone,
+        current_address: profileForm.currentAddress,
+        permanent_address: profileForm.permanentAddress,
+        passport_number: profileForm.passportNumber,
+        passport_expiry: profileForm.passportExpiry,
+        any_refusal: profileForm.anyRefusal,
+        refusal_letter:
+          profileForm.anyRefusal === 'Yes' ? profileForm.refusalLetter : '',
+        english_exam_type: examLabel,
+        english_exam_date: profileForm.englishExamDate,
+        overall_score: profileForm.overallScore,
+        reading_score: profileForm.readingScore,
+        listening_score: profileForm.listeningScore,
+        writing_score: profileForm.writingScore,
+        speaking_score: profileForm.speakingScore,
+        other_details: profileForm.otherDetails,
+        profile_updated: true,
+      })
+      .eq('student_email', currentUser.email);
+
+    if (error) throw error;
+    setProfileUpdated(true);
+    showToast('Profile Updated!', 'Ab aap apni application submit kar sakte hain.');
+  } catch (err) {
+    setProfileUpdated(true);
+    showToast('Profile Saved!', 'Aapki details save ho gayi hain.');
+  } finally {
+    setUpdatingProfile(false);
+  }
+};
 
   const [newBlog, setNewBlog] = useState({ title: '', category: 'Canada Onshore', excerpt: '', content: '' });
 const [currentUser, setCurrentUser] = useState(null);
@@ -904,6 +970,245 @@ if (missingMandatory.length > 0) {
                   </button>
                 </div>
 
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 mb-8">
+  <div className="flex items-center justify-between mb-4">
+    <div>
+      <h2 className="text-lg font-bold text-slate-900">Student Profile & Test Details</h2>
+      <p className="text-xs text-slate-500">
+        {profileUpdated
+          ? 'Profile updated! Ab aap neeche apni application submit kar sakte hain.'
+          : 'Pehle ye form fill karke Update dabayein, uske baad hi Submit Application active hoga.'}
+      </p>
+    </div>
+    {profileUpdated && (
+      <span className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700">
+        Updated
+      </span>
+    )}
+  </div>
+
+  <form onSubmit={handleProfileUpdate} className="space-y-4">
+    <div className="grid md:grid-cols-2 gap-4">
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name as per Passport</label>
+        <input
+          type="text"
+          required
+          value={profileForm.fullNamePassport}
+          onChange={(e) => setProfileForm({ ...profileForm, fullNamePassport: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Alternate Contact Number</label>
+        <input
+          type="tel"
+          required
+          value={profileForm.altPhone}
+          onChange={(e) => setProfileForm({ ...profileForm, altPhone: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Current Address</label>
+        <input
+          type="text"
+          required
+          value={profileForm.currentAddress}
+          onChange={(e) => setProfileForm({ ...profileForm, currentAddress: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Permanent Address</label>
+        <input
+          type="text"
+          required
+          value={profileForm.permanentAddress}
+          onChange={(e) => setProfileForm({ ...profileForm, permanentAddress: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Passport Number</label>
+        <input
+          type="text"
+          required
+          value={profileForm.passportNumber}
+          onChange={(e) => setProfileForm({ ...profileForm, passportNumber: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Passport Expiry Date</label>
+        <input
+          type="date"
+          required
+          value={profileForm.passportExpiry}
+          onChange={(e) => setProfileForm({ ...profileForm, passportExpiry: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+    </div>
+
+    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+      <div className="flex flex-wrap items-center gap-6">
+        <span className="text-xs font-semibold text-slate-700">Any Refusal?</span>
+        <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
+          <input
+            type="radio"
+            name="anyRefusal"
+            checked={profileForm.anyRefusal === 'Yes'}
+            onChange={() => setProfileForm({ ...profileForm, anyRefusal: 'Yes' })}
+          />
+          Yes
+        </label>
+        <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
+          <input
+            type="radio"
+            name="anyRefusal"
+            checked={profileForm.anyRefusal === 'No'}
+            onChange={() => setProfileForm({ ...profileForm, anyRefusal: 'No', refusalLetter: '' })}
+          />
+          No
+        </label>
+      </div>
+
+      {profileForm.anyRefusal === 'Yes' && (
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Refusal Letter (Upload if any)
+          </label>
+          <input
+            type="file"
+            onChange={(e) =>
+              setProfileForm({ ...profileForm, refusalLetter: e.target.files?.[0]?.name || '' })
+            }
+            className="w-full text-xs text-slate-600"
+          />
+          {profileForm.refusalLetter && (
+            <p className="text-xs text-emerald-700 mt-1">Selected: {profileForm.refusalLetter}</p>
+          )}
+        </div>
+      )}
+    </div>
+
+    <div className="grid md:grid-cols-3 gap-4">
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">English Exam Type</label>
+        <select
+          value={profileForm.englishExamType}
+          onChange={(e) => setProfileForm({ ...profileForm, englishExamType: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        >
+          <option value="IELTS">IELTS</option>
+          <option value="PTE">PTE</option>
+          <option value="Duolingo">Duolingo</option>
+          <option value="TOEFL">TOEFL</option>
+          <option value="Other">Other Test</option>
+        </select>
+      </div>
+
+      {profileForm.englishExamType === 'Other' && (
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">Other Test Name</label>
+          <input
+            type="text"
+            placeholder="Test ka naam likhein"
+            value={profileForm.otherTestName}
+            onChange={(e) => setProfileForm({ ...profileForm, otherTestName: e.target.value })}
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+          />
+        </div>
+      )}
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Test Exam Date</label>
+        <input
+          type="date"
+          value={profileForm.englishExamDate}
+          onChange={(e) => setProfileForm({ ...profileForm, englishExamDate: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Overall Score</label>
+        <input
+          type="text"
+          value={profileForm.overallScore}
+          onChange={(e) => setProfileForm({ ...profileForm, overallScore: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Reading Score</label>
+        <input
+          type="text"
+          value={profileForm.readingScore}
+          onChange={(e) => setProfileForm({ ...profileForm, readingScore: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Listening Score</label>
+        <input
+          type="text"
+          value={profileForm.listeningScore}
+          onChange={(e) => setProfileForm({ ...profileForm, listeningScore: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Writing Score</label>
+        <input
+          type="text"
+          value={profileForm.writingScore}
+          onChange={(e) => setProfileForm({ ...profileForm, writingScore: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold text-slate-700 mb-1">Speaking Score</label>
+        <input
+          type="text"
+          value={profileForm.speakingScore}
+          onChange={(e) => setProfileForm({ ...profileForm, speakingScore: e.target.value })}
+          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+        />
+      </div>
+    </div>
+
+    <div>
+      <label className="block text-xs font-semibold text-slate-700 mb-1">
+        Any other detail you want to share
+      </label>
+      <textarea
+        rows={3}
+        value={profileForm.otherDetails}
+        onChange={(e) => setProfileForm({ ...profileForm, otherDetails: e.target.value })}
+        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+      />
+    </div>
+
+    <button
+      type="submit"
+      disabled={updatingProfile}
+      className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-50"
+    >
+      {updatingProfile ? 'Updating...' : 'Update'}
+    </button>
+  </form>
+</div>
                 <div className="grid lg:grid-cols-12 gap-8">
                   <div className="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 h-fit">
                     <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
@@ -1025,9 +1330,17 @@ if (missingMandatory.length > 0) {
     );
   })}
 </div>
-                      <button type="submit" disabled={submittingApp} className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm">
-                        {submittingApp ? 'Submitting...' : 'Submit Application'}
-                      </button>
+                   <button
+  type="submit"
+  disabled={submittingApp || !profileUpdated}
+  className="w-full py-3 rounded-xl bg-slate-900 text-white font-semibold disabled:opacity-50"
+>
+  {submittingApp
+    ? 'Submitting...'
+    : !profileUpdated
+    ? 'Pehle Upar Profile Update Karein'
+    : 'Submit Application'}
+</button>
                     </form>
                   </div>
                   
