@@ -433,7 +433,7 @@ try {
         }),
       });
     } catch (_) {}
-    setAppForm({ ...appForm, currentInstitution: '', passportFile: '', transcriptFile: '', visaFile: '' });
+    setAppForm((prev) => ({ ...prev, passportFile: '', transcriptFile: '', visaFile: '' }));
     setSubmittingApp(false);
   };
 
