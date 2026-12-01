@@ -15,6 +15,8 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const ADMIN_PASSCODE = 'Ashu1122@@';
 const ADMIN_SESSION_KEY = 'onshore_admin_unlocked_v1';
 const ADMIN_SECRET_HASH = '#toa-ctrl-8492';
+const WHATSAPP_NUMBER = '14313036515';
+const WHATSAPP_DEFAULT_TEXT = 'Hi! I need help with admissions, college transfer, or study extension.';
 const ACTIVE_PAGE_KEY = 'onshore_active_page_v1';
 const SESSION_STORAGE_KEY = 'onshore_student_session_v1';
 const BACKUP_APPS_KEY = 'onshore_backup_apps_v1';
@@ -1720,6 +1722,17 @@ useEffect(() => {
           <p>Official Support: info@theonshoreadmissions.com</p>
         </div>
       </footer>
+      {activePage === 'home' && (
+        <a
+          href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_DEFAULT_TEXT)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chat on WhatsApp"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-emerald-700"
+        >
+          <span>WhatsApp Chat</span>
+        </a>
+      )}
     </div>
   );
 }
