@@ -939,7 +939,7 @@ if (missingMandatory.length > 0) {
     </div>
   </div>
 )}
-        </div>
+      
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Password (Min. 6 characters)</label>
                     <div className="relative">
