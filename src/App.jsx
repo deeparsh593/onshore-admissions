@@ -113,7 +113,7 @@ export default function App() {
       passportFile: '',
       transcriptFile: '',
       visaFile: '',
-   
+    };
     try {
       const saved = localStorage.getItem('toa_saved_app_form_v1');
       if (saved) {
