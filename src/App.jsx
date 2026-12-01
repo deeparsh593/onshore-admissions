@@ -129,7 +129,8 @@ export default function App() {
     } catch (_) {}
   }, [appForm]);
   const [submittingApp, setSubmittingApp] = useState(false);
-  const [profileForm, setProfileForm] = useState({
+  const [profileForm, setProfileForm] = useState(() => {
+    const defaults = {
   fullNamePassport: '',
   altPhone: '',
   currentAddress: '',
@@ -147,7 +148,22 @@ export default function App() {
   writingScore: '',
   speakingScore: '',
   otherDetails: '',
-});
+refusalLetter: '',
+    };
+    try {
+      const saved = localStorage.getItem('toa_saved_profile_form_v1');
+      if (saved) {
+        return { ...defaults, ...JSON.parse(saved), refusalLetter: '' };
+      }
+    } catch (_) {}
+    return defaults;
+  });
+  useEffect(() => {
+    try {
+      const { refusalLetter, ...persistableProfile } = profileForm;
+      localStorage.setItem('toa_saved_profile_form_v1', JSON.stringify(persistableProfile));
+    } catch (_) {}
+  }, [profileForm]);
 const [profileUpdated, setProfileUpdated] = useState(false);
 const [updatingProfile, setUpdatingProfile] = useState(false);
 
@@ -187,10 +203,10 @@ const handleProfileUpdate = async (e) => {
 
     if (error) throw error;
     setProfileUpdated(true);
-    showToast('Profile Updated!', 'Ab aap apni application submit kar sakte hain.');
+    showToast('Profile Updated!', 'Your profile is complete. You may now proceed to submit your application.');
   } catch (err) {
     setProfileUpdated(true);
-    showToast('Profile Saved!', 'Aapki details save ho gayi hain.');
+    showToast('Profile Saved!', 'Your profile and test details have been saved.');
   } finally {
     setUpdatingProfile(false);
   }
