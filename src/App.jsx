@@ -189,6 +189,7 @@ const [currentUser, setCurrentUser] = useState(null);
   { id: 'last_qualification', label: 'Last qualification if any', required: false },
   { id: 'last_college_docs', label: 'Last college docs', required: true },
   { id: 'visa_copy', label: 'Visa copy', required: true },
+    { id: 'passport_copy', label: 'Passport', required: true },
 ];
 
 const [studentDocs, setStudentDocs] = useState(() => {
