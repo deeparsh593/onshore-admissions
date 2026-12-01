@@ -103,16 +103,31 @@ export default function App() {
   const [typeFilter, setTypeFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [appForm, setAppForm] = useState({
-    currentCountry: 'Canada',
-    currentInstitution: '',
-    targetUniversity: UNIVERSITIES_DATA[0].name,
-    course: UNIVERSITIES_DATA[0].courses[0],
-    intake: 'Jan / Spring 2027',
-    passportFile: '',
-    transcriptFile: '',
-    visaFile: ''
+ const [appForm, setAppForm] = useState(() => {
+    const defaults = {
+      currentCountry: 'Canada',
+      currentInstitution: '',
+      targetUniversity: UNIVERSITIES_DATA[0].name,
+      course: UNIVERSITIES_DATA[0].courses[0],
+      intake: 'Jan / Spring 2027',
+      passportFile: '',
+      transcriptFile: '',
+      visaFile: '',
+   
+    try {
+      const saved = localStorage.getItem('toa_saved_app_form_v1');
+      if (saved) {
+        return { ...defaults, ...JSON.parse(saved), passportFile: '', transcriptFile: '', visaFile: '' };
+      }
+    } catch (_) {}
+    return defaults;
   });
+  useEffect(() => {
+    try {
+      const { passportFile, transcriptFile, visaFile, ...persistableForm } = appForm;
+      localStorage.setItem('toa_saved_app_form_v1', JSON.stringify(persistableForm));
+    } catch (_) {}
+  }, [appForm]);
   const [submittingApp, setSubmittingApp] = useState(false);
   const [profileForm, setProfileForm] = useState({
   fullNamePassport: '',
