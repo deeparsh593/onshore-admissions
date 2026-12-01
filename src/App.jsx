@@ -509,6 +509,9 @@ useEffect(() => {
     if (matched) {
       setActivePage('admin-portal');
     }
+    } else {
+  setActivePage((prev) => (prev === 'admin-portal' ? 'home' : prev));
+}
   };
 
   syncAdminHash();
