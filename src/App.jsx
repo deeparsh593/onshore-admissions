@@ -620,17 +620,7 @@ useEffect(() => {
               <User className="w-4 h-4" />
               {currentUser ? 'My Portal' : 'Student Login'}
             </button>
-            <button
-              onClick={() => navigate('admin-portal')}
-              className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition flex items-center gap-1.5 ${
-                activePage === 'admin-portal'
-                  ? 'bg-slate-900 text-white'
-                  : 'border border-slate-300 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <ShieldCheck className="w-4 h-4" />
-              Admin
-            </button>
+           
           </div>
 
           <button
