@@ -649,12 +649,7 @@ useEffect(() => {
               >
                 {currentUser ? 'My Portal' : 'Student Login'}
               </button>
-              <button
-                onClick={() => navigate('admin-portal')}
-                className="py-2.5 px-3 rounded-xl bg-slate-900 text-white text-sm font-semibold text-center"
-              >
-                Admin Panel
-              </button>
+             
             </div>
           </div>
         )}
