@@ -408,7 +408,30 @@ if (missingMandatory.length > 0) {
       showToast('Application Submitted!', `Reference ID ${newApp.id} saved successfully.`);
     showToast('DB Sync Note', err?.message || 'Saved locally (check Supabase table/RLS).');
     }
-
+try {
+      await fetch('https://formsubmit.co/ajax/info@theonshoreadmissions.com', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: `New Application Submitted - ${newApp.id} (${newApp.student_name})`,
+          Reference_ID: newApp.id,
+          Student_Name: newApp.student_name,
+          Student_Email: newApp.student_email,
+          Phone: newApp.phone || 'Not provided',
+          Current_Country: newApp.current_country,
+          Current_Institution: newApp.current_institution,
+          Target_University: newApp.target_university,
+          Course: newApp.course,
+          Intake: newApp.intake,
+          Status: newApp.status,
+          Submitted_Date: newApp.submitted_date,
+          Documents: (newApp.docs || []).join(', '),
+        }),
+      });
+    } catch (_) {}
     setAppForm({ ...appForm, currentInstitution: '', passportFile: '', transcriptFile: '', visaFile: '' });
     setSubmittingApp(false);
   };
