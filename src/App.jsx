@@ -14,6 +14,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const ADMIN_PASSCODE = 'Ashu1122@@';
 const ADMIN_SESSION_KEY = 'onshore_admin_unlocked_v1';
+const ADMIN_SECRET_HASH = '#toa-ctrl-8492';
 const ACTIVE_PAGE_KEY = 'onshore_active_page_v1';
 const SESSION_STORAGE_KEY = 'onshore_student_session_v1';
 const BACKUP_APPS_KEY = 'onshore_backup_apps_v1';
@@ -497,7 +498,23 @@ if (missingMandatory.length > 0) {
   };
   reader.readAsDataURL(file);
 };
+const [hasAdminSecretLink, setHasAdminSecretLink] = useState(() =>
+  typeof window !== 'undefined' && window.location.hash === ADMIN_SECRET_HASH
+);
 
+useEffect(() => {
+  const syncAdminHash = () => {
+    const matched = window.location.hash === ADMIN_SECRET_HASH;
+    setHasAdminSecretLink(matched);
+    if (matched) {
+      setActivePage('admin-portal');
+    }
+  };
+
+  syncAdminHash();
+  window.addEventListener('hashchange', syncAdminHash);
+  return () => window.removeEventListener('hashchange', syncAdminHash);
+}, []);
   const handleAdminUnlock = (e) => {
     e.preventDefault();
     if (adminPasswordInput === ADMIN_PASSCODE) {
@@ -1409,7 +1426,7 @@ if (missingMandatory.length > 0) {
           </section>
         )}
 
-        {activePage === 'admin-portal' && (
+        {activePage === 'admin-portal' && hasAdminSecretLink && (
           <section className="max-w-7xl mx-auto px-4 py-12">
             {!isAdminUnlocked ? (
               <div className="max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-200 shadow-lg">
