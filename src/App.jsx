@@ -912,16 +912,33 @@ if (missingMandatory.length > 0) {
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
                     />
                   </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
-          <input
-            type="tel"
-            required
-            placeholder="+1 234 567 8900"
-            value={authForm.phone || ''}
-            onChange={(e) => setAuthForm({ ...authForm, phone: e.target.value })}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-          />
+       {authMode !== 'login' && (
+  <div>
+    <label className="block text-xs font-semibold text-slate-700 mb-1">Contact Number</label>
+    <div className="flex gap-2">
+      <select
+        value={authForm.countryCode || '+1'}
+        onChange={(e) => setAuthForm({ ...authForm, countryCode: e.target.value })}
+        className="w-32 px-2.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
+      >
+        <option value="+1">🇺🇸/🇨🇦 +1</option>
+        <option value="+61">🇦🇺 +61</option>
+        <option value="+91">🇮🇳 +91</option>
+        <option value="+44">🇬🇧 +44</option>
+        <option value="+49">🇩🇪 +49</option>
+        <option value="+971">🇦🇪 +971</option>
+      </select>
+      <input
+        type="tel"
+        required={authMode !== 'login'}
+        placeholder="234 567 8900"
+        value={authForm.phone || ''}
+        onChange={(e) => setAuthForm({ ...authForm, phone: e.target.value })}
+        className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+      />
+    </div>
+  </div>
+)}
         </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Password (Min. 6 characters)</label>
