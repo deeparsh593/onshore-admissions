@@ -764,7 +764,43 @@ useEffect(() => {
                 </div>
               </div>
             </section>
+<section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden grid lg:grid-cols-12 items-center">
+          <div className="lg:col-span-6 h-72 sm:h-96 lg:h-full">
+            <img
+              src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80"
+              alt="International students counseling and onshore admissions support"
+              className="w-full h-full object-cover"
+            />
+          </div>
 
+          <div className="lg:col-span-6 p-7 sm:p-10 space-y-4">
+            <span className="inline-block text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
+              Who We Are
+            </span>
+            <h2 className="text-3xl font-bold text-slate-900 leading-tight">
+              Helping International Students Transition &amp; Grow Onshore
+            </h2>
+            <p className="text-slate-600 leading-relaxed">
+              Onshore Admissions supports students already studying in the USA, Canada, Australia, and the UK who want to change colleges or universities, switch courses, or extend their study pathways with clear guidance and direct institutional admissions.
+            </p>
+            <div className="pt-2 flex flex-wrap gap-3">
+              <button
+                onClick={() => navigate('universities')}
+                className="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition"
+              >
+                Explore Partner Institutions
+              </button>
+              <button
+                onClick={() => navigate('contact')}
+                className="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold transition"
+              >
+                Talk to an Advisor
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
             <section className="max-w-7xl mx-auto px-4 py-16">
               <div className="text-center max-w-2xl mx-auto mb-12">
                 <h2 className="text-3xl font-bold text-slate-900">Specialized Onshore Transfer Destinations</h2>
