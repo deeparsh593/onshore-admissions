@@ -943,7 +943,7 @@ useEffect(() => {
                         <input
                           type="text"
                           required
-                          placeholder="e.g. Arshdeep Singh"
+                          placeholder="e.g. James"
                           value={authForm.name}
                           onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
@@ -959,6 +959,7 @@ useEffect(() => {
                           <option value="Canada">Canada</option>
                           <option value="USA">USA</option>
                           <option value="Australia">Australia</option>
+                          <option value="UK">UK</option>
                         </select>
                       </div>
                     </>
@@ -1305,6 +1306,7 @@ useEffect(() => {
                           <option value="Canada">Canada</option>
                           <option value="USA">USA</option>
                           <option value="Australia">Australia</option>
+                          <option value="UK">UK</option>
                         </select>
                       </div>
 
@@ -1646,6 +1648,7 @@ useEffect(() => {
                         <option value="Canada Onshore">Canada Onshore</option>
                         <option value="USA Onshore">USA Onshore</option>
                         <option value="Australia Onshore">Australia Onshore</option>
+                        <option value="UK Onshore">UK Onshore</option>
                       </select>
                       <textarea
                         rows={3}
@@ -1688,6 +1691,7 @@ useEffect(() => {
                   <option>Canada</option>
                   <option>USA</option>
                   <option>Australia</option>
+                  <option>UK</option>
                 </select>
                 <textarea rows={3} placeholder="Partnership details..." className="sm:col-span-2 px-4 py-3 rounded-xl border border-slate-300 text-sm" />
                 <button type="submit" className="sm:col-span-2 py-3 rounded-xl bg-blue-700 text-white font-semibold text-sm">
