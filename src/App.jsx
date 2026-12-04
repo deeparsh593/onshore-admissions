@@ -646,7 +646,7 @@ useEffect(() => {
                 Onshore Admissions
               </span>
               <span className="text-[11px] font-medium text-blue-700 tracking-wider uppercase">
-                USA • Canada • Australia
+                USA • Canada • Australia • UK
               </span>
             </div>
           </button>
@@ -723,7 +723,7 @@ useEffect(() => {
                     Direct Onshore Admissions • {universities.length}+ Partner Institutions
                   </div>
                   <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-                    Already Studying in the <span className="text-blue-400">USA, Canada, or Australia?</span>
+                    Already Studying in the <span className="text-blue-400">USA, Canada, Australia, or UK?</span>
                   </h1>
                   <p className="text-lg text-slate-300 max-w-2xl leading-relaxed">
                     Compare {universities.length}+ partner universities and colleges, check onshore transfer eligibility, extend your study permit, and track your offer letter live.
@@ -748,7 +748,7 @@ useEffect(() => {
                   <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-6 space-y-4">
                     <h3 className="font-bold text-lg text-white">Why Onshore Students Choose Us</h3>
                     {[
-                      { title: '100+ Universities & Colleges', desc: 'Filter institutions across Canada, USA & Australia by course, GPA, and visa rules.' },
+                      { title: '100+ Universities & Colleges', desc: 'Filter institutions across Canada, USA, Australia & UK by course, GPA, and visa rules.' },
                       { title: '100% Digital Document Portal', desc: 'Upload passport, transcripts & current visa online and track every stage live.' },
                       { title: 'Onshore Transfer Scholarships', desc: 'Access tuition waivers and fast-track onshore admission pathways.' }
                     ].map((feat, i) => (
@@ -774,7 +774,8 @@ useEffect(() => {
                 {[
                   { country: 'Canada', tag: 'DLI Transfer & Study Extension', points: ['35+ Canadian Colleges & Universities', 'Post-Grad Diplomas, MBA & Master’s', 'PAL & Study Permit Extension Support'] },
                   { country: 'USA', tag: 'SEVIS I-20 Transfer & STEM', points: ['35+ US Universities & Colleges', 'STEM Master’s & MBA Programs', 'Smooth DSO SEVIS Record Release'] },
-                  { country: 'Australia', tag: 'CoE Transfer & Subclass 500', points: ['30+ Australian Universities & Colleges', 'AQF Level Progression & Master’s', 'GS Requirement & Release Guidance'] }
+                  { country: 'Australia', tag: 'CoE Transfer & Subclass 500', points: ['30+ Australian Universities & Colleges', 'AQF Level Progression & Master’s', 'GS Requirement & Release Guidance'] },
+            { country: 'UK', tag: 'CAS Transfer & Student Visa Extension', points: ['UK Universities & Colleges', 'Graduate Route & Visa Extension', 'Onshore Course & Institution Switch'] },
                 ].map((item) => (
                   <div key={item.country} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
                     <div>
@@ -816,7 +817,7 @@ useEffect(() => {
                 <p className="text-slate-600 mt-1">Filter by country, institution type (University/College), course, city, or GPA/eligibility.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {['All', 'Canada', 'USA', 'Australia'].map((c) => (
+                {['All', 'Canada', 'USA', 'Australia', 'UK'].map((c) => (
                   <button
                     key={c}
                     onClick={() => setCountryFilter(c)}
