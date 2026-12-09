@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.theonshoreadmissions.com/sitemap.xml
+Sitemap: https://www.onshoreadmissions.com/sitemap.xml
