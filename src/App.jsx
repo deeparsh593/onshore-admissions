@@ -1004,6 +1004,83 @@ useEffect(() => {
     </div>
   );
 })}      
+              {!currentUser ? (
+              <div className="max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-200 shadow-lg space-y-5">
+                <div className="flex rounded-xl bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('login')}
+                    className={`flex-1 py-2 rounded-lg text-xs font-bold transition ${
+                      authMode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                    }`}
+                  >
+                    Student Login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('signup')}
+                    className={`flex-1 py-2 rounded-lg text-xs font-bold transition ${
+                      authMode === 'signup' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                </div>
+
+                <form onSubmit={handleAuthSubmit} className="space-y-4">
+                  {authMode === 'signup' && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Your Full Name"
+                          value={authForm.name}
+                          onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Phone / WhatsApp Number</label>
+                        <input
+                          type="tel"
+                          placeholder="+1 ..."
+                          value={authForm.phone || ''}
+                          onChange={(e) => setAuthForm({ ...authForm, phone: e.target.value })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Current Study Country</label>
+                        <select
+                          value={authForm.country}
+                          onChange={(e) => setAuthForm({ ...authForm, country: e.target.value })}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                        >
+                          <option value="Canada">Canada</option>
+                          <option value="USA">USA</option>
+                          <option value="Australia">Australia</option>
+                          <option value="UK">UK</option>
+                        </select>
+                      </div>
+                    </>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="you@example.com"
+                      value={authForm.email}
+                      onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
+
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Password (Min. 6 characters)</label>
                     <div className="relative">
@@ -1033,11 +1110,10 @@ useEffect(() => {
                   >
                     {authLoading ? 'Please wait...' : authMode === 'login' ? 'Sign In to Student Portal' : 'Create Account & Continue'}
                   </button>
-            </div>
                 </form>
               </div>
             ) : (
-              <div className="space-y-8">
+                               <div className="space-y-8">
                 <div className="bg-white rounded-2xl p-6 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1 rounded-full">Student Account</span>
