@@ -1444,19 +1444,43 @@ useEffect(() => {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Target Institution ({universities.length} Available)</label>
-                        <select
-                          value={appForm.targetUniversity}
-                          onChange={(e) => {
-                            const selected = universities.find((u) => u.name === e.target.value);
-                            setAppForm({ ...appForm, targetUniversity: e.target.value, course: selected ? selected.courses[0] : appForm.course });
-                          }}
-                          className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-                        >
-                          {universities.map((u) => (
-                            <option key={u.id} value={u.name}>{u.name} ({u.country})</option>
-                          ))}
-                        </select>
+  <label className="block text-xs font-semibold text-slate-700 mb-1">
+    Target Institution ({universities.length} Available)
+  </label>
+  <select
+    value={appForm.targetUniversity}
+    onChange={(e) => {
+      const chosenUniName = e.target.value;
+      const matchedItems = universities.filter(
+        (u) => (u.universityName || u.name) === chosenUniName
+      );
+      const allCoursesForUni = matchedItems.flatMap((u) =>
+        u.courseName ? [u.courseName] : (u.courses || [])
+      );
+      setAppForm({
+        ...appForm,
+        targetUniversity: chosenUniName,
+        course: allCoursesForUni.includes(appForm.course)
+          ? appForm.course
+          : (allCoursesForUni[0] || appForm.course || '')
+      });
+    }}
+    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
+  >
+    {[...new Set(universities.map((u) => u.universityName || u.name).filter(Boolean))].map(
+      (uniName) => {
+        const sampleUni = universities.find(
+          (u) => (u.universityName || u.name) === uniName
+        );
+        return (
+          <option key={uniName} value={uniName}>
+            {uniName} ({sampleUni?.country || ''})
+          </option>
+        );
+      }
+    )}
+  </select>
+</div>
                       </div>
 
                       <div>
