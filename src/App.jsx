@@ -894,49 +894,128 @@ useEffect(() => {
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">
-              {filteredUniversities.map((uni) => (
-                <div key={uni.id} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700">{uni.country}</span>
-                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">{uni.type || 'University'}</span>
-                      </div>
-                      <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">{uni.scholarship}</span>
-                    </div>
-                    <h3 className="text-xl font-bold text-slate-900 mt-3">{uni.name}</h3>
-                    <div className="flex flex-wrap gap-4 text-xs text-slate-500 mt-2">
-                      <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {uni.city}</span>
-                      <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> {uni.intake}</span>
-                      <span className="flex items-center gap-1"><DollarSign className="w-3.5 h-3.5" /> {uni.tuition}</span>
-                    </div>
+{(() => {
+  const getUpcomingUkIntakes = (months = ['Jan', 'May', 'Sep'], count = 3) => {
+    const monthMap = { Jan: 0, May: 4, Sep: 8 };
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+    const list = [];
+    for (let y = curYear; y <= curYear + 2; y++) {
+      for (const m of months) {
+        const idx = monthMap[m];
+        if (idx === undefined) continue;
+        if (y > curYear || (y === curYear && idx >= curMonth)) {
+          list.push(`${m} ${y}`);
+        }
+      }
+    }
+    return list.slice(0, count);
+  };
 
-                    {uni.eligibility && (
-                      <div className="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
-                        <p className="text-[11px] font-bold uppercase text-amber-800">Onshore Transfer Eligibility</p>
-                        <p className="text-xs text-slate-700 mt-0.5">{uni.eligibility}</p>
-                      </div>
-                    )}
+  return filteredUniversities.map((item) => {
+    const isCourseCard = Boolean(item.courseName);
+    const intakesDisplay =
+      item.country === 'UK'
+        ? getUpcomingUkIntakes(item.intakeMonths || ['Jan', 'May', 'Sep'], 3).join(' / ')
+        : item.intake;
 
-                    <ul className="mt-4 pt-3 border-t border-slate-100 space-y-1.5">
-                      {(uni.courses || []).map((course, idx) => (
-                        <li key={idx} className="text-sm text-slate-700 flex items-center gap-2">
-                          <div className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" /> {course}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setAppForm({ ...appForm, currentCountry: uni.country, targetUniversity: uni.name, course: uni.courses[0] });
-                      navigate('student-portal');
-                    }}
-                    className="mt-6 w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition"
-                  >
-                    Apply to {uni.name.split(' - ')[0]}
-                  </button>
+    return (
+      <div
+        key={item.id}
+        className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between"
+      >
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700">
+                {item.country}
+              </span>
+              <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
+                {isCourseCard ? 'Course' : item.type || 'University'}
+              </span>
+            </div>
+            {!isCourseCard && item.scholarship && (
+              <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                {item.scholarship}
+              </span>
+            )}
+          </div>
+
+          {isCourseCard ? (
+            <>
+              <h3 className="text-xl font-bold text-slate-900 mt-3">
+                {item.courseName}
+              </h3>
+              <p className="text-sm font-semibold text-blue-700 mt-1">
+                {item.universityName}
+              </p>
+
+              <div className="mt-4 space-y-1.5 text-xs text-slate-600 border-t border-slate-100 pt-3">
+                <p><strong className="text-slate-800">Location:</strong> {item.location}</p>
+                <p><strong className="text-slate-800">Tuition Fees / Year ({item.currency || 'GBP'}):</strong> {item.tuitionFeePerYear}</p>
+                <p><strong className="text-slate-800">Min. Deposit for CAS:</strong> {item.minDepositForCAS}</p>
+                <p><strong className="text-slate-800">Duration:</strong> {item.duration}</p>
+                <p><strong className="text-slate-800">Upcoming Intakes:</strong> {intakesDisplay}</p>
+                <p><strong className="text-slate-800">English Requirement:</strong> {item.englishRequirement || 'Waiver'}</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <h3 className="text-xl font-bold text-slate-900 mt-3">{item.name}</h3>
+              <div className="flex flex-wrap gap-4 text-xs text-slate-500 mt-2">
+                <span className="flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5" />
+                  {item.city}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5" />
+                  {intakesDisplay}
+                </span>
+                <span className="flex items-center gap-1">
+                  <DollarSign className="w-3.5 h-3.5" />
+                  {item.tuition}
+                </span>
+              </div>
+              {item.eligibility && (
+                <div className="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
+                  <p className="text-[11px] font-bold uppercase text-amber-800">
+                    Onshore Transfer Eligibility
+                  </p>
+                  <p className="text-xs text-slate-700 mt-0.5">{item.eligibility}</p>
                 </div>
-              ))}
+              )}
+              <ul className="mt-4 pt-3 border-t border-slate-100 space-y-1.5">
+                {(item.courses || []).map((course, idx) => (
+                  <li key={idx} className="text-sm text-slate-700 flex items-center gap-2">
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                    {course}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+
+        <button
+          onClick={() => {
+            setAppForm({
+              ...appForm,
+              currentCountry: item.country,
+              targetUniversity: isCourseCard ? item.universityName : item.name,
+              course: isCourseCard ? item.courseName : (item.courses?.[0] || '')
+            });
+            navigate('student-portal');
+          }}
+          className="mt-6 w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition"
+        >
+          Apply to {isCourseCard ? `${item.courseName} (${item.universityName})` : item.name.split(' (')[0]}
+        </button>
+      </div>
+    );
+  });
+})()}
+              
             </div>
           </section>
         )}
