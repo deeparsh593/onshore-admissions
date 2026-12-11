@@ -1033,6 +1033,7 @@ useEffect(() => {
                   >
                     {authLoading ? 'Please wait...' : authMode === 'login' ? 'Sign In to Student Portal' : 'Create Account & Continue'}
                   </button>
+            </div>
                 </form>
               </div>
             ) : (
