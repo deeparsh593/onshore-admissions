@@ -605,17 +605,23 @@ useEffect(() => {
     showToast('Blog Published', 'Your new onshore guide is now live.');
   };
 
-  const filteredUniversities = universities.filter((u) => {
-    const matchesCountry = countryFilter === 'All' || u.country === countryFilter;
-    const matchesType = typeFilter === 'All' || (u.type || 'University') === typeFilter;
-    const q = searchQuery.toLowerCase();
-    const matchesQuery =
-      u.name.toLowerCase().includes(q) ||
-      (u.city || '').toLowerCase().includes(q) ||
-      (u.eligibility || '').toLowerCase().includes(q) ||
-      (u.courses || []).some((c) => c.toLowerCase().includes(q));
-    return matchesCountry && matchesType && matchesQuery;
-  });
+ const filteredUniversities = universities.filter((u) => {
+  const matchesCountry = countryFilter === 'All' || u.country === countryFilter;
+  const matchesType =
+    typeFilter === 'All' ||
+    (u.courseName ? typeFilter === 'Course' : (u.type || 'University') === typeFilter);
+  const q = searchQuery.trim().toLowerCase();
+  const matchesQuery =
+    !q ||
+    (u.courseName || '').toLowerCase().includes(q) ||
+    (u.universityName || '').toLowerCase().includes(q) ||
+    (u.name || '').toLowerCase().includes(q) ||
+    (u.location || '').toLowerCase().includes(q) ||
+    (u.city || '').toLowerCase().includes(q) ||
+    (u.eligibility || '').toLowerCase().includes(q) ||
+    (u.courses || []).some((c) => c.toLowerCase().includes(q));
+  return matchesCountry && matchesType && matchesQuery;
+});
 
   const studentApplications = currentUser
     ? applications.filter(
