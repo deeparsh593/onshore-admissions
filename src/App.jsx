@@ -901,14 +901,16 @@ useEffect(() => {
 
             <div className="grid md:grid-cols-2 gap-6">
 {(() => {
-  const getUpcomingUkIntakes = (months = ['Jan', 'May', 'Sep'], count = 3) => {
+  const getUpcomingUkIntakes = (months, count) => {
+    const validMonths = Array.isArray(months) && months.length > 0 ? months : ['Jan', 'May', 'Sep'];
+    const limit = typeof count === 'number' ? count : 3;
     const monthMap = { Jan: 0, May: 4, Sep: 8 };
     const now = new Date();
     const curYear = now.getFullYear();
     const curMonth = now.getMonth();
     const list = [];
-    for (let y = curYear; y <= curYear + 2; y++) {
-      for (const m of months) {
+    for (let y = curYear; y <= curYear + 2; y += 1) {
+      for (const m of validMonths) {
         const idx = monthMap[m];
         if (idx === undefined) continue;
         if (y > curYear || (y === curYear && idx >= curMonth)) {
@@ -916,14 +918,14 @@ useEffect(() => {
         }
       }
     }
-    return list.slice(0, count);
+    return list.slice(0, limit);
   };
 
   return filteredUniversities.map((item) => {
     const isCourseCard = Boolean(item.courseName);
     const intakesDisplay =
       item.country === 'UK'
-        ? getUpcomingUkIntakes(item.intakeMonths || ['Jan', 'May', 'Sep'], 3).join(' / ')
+        ? getUpcomingUkIntakes(item.intakeMonths, 3).join(' / ')
         : item.intake;
 
     return (
@@ -958,12 +960,26 @@ useEffect(() => {
               </p>
 
               <div className="mt-4 space-y-1.5 text-xs text-slate-600 border-t border-slate-100 pt-3">
-                <p><strong className="text-slate-800">Location:</strong> {item.location}</p>
-                <p><strong className="text-slate-800">Tuition Fees / Year ({item.currency || 'GBP'}):</strong> {item.tuitionFeePerYear}</p>
-                <p><strong className="text-slate-800">Min. Deposit for CAS:</strong> {item.minDepositForCAS}</p>
-                <p><strong className="text-slate-800">Duration:</strong> {item.duration}</p>
-                <p><strong className="text-slate-800">Upcoming Intakes:</strong> {intakesDisplay}</p>
-                <p><strong className="text-slate-800">English Requirement:</strong> {item.englishRequirement || 'Waiver'}</p>
+                <p>
+                  <strong className="text-slate-800">Location:</strong> {item.location}
+                </p>
+                <p>
+                  <strong className="text-slate-800">Tuition Fees / Year ({item.currency || 'GBP'}):</strong>{' '}
+                  {item.tuitionFeePerYear}
+                </p>
+                <p>
+                  <strong className="text-slate-800">Min. Deposit for CAS:</strong> {item.minDepositForCAS}
+                </p>
+                <p>
+                  <strong className="text-slate-800">Duration:</strong> {item.duration}
+                </p>
+                <p>
+                  <strong className="text-slate-800">Upcoming Intakes:</strong> {intakesDisplay}
+                </p>
+                <p>
+                  <strong className="text-slate-800">English Requirement:</strong>{' '}
+                  {item.englishRequirement || 'Waiver'}
+                </p>
               </div>
             </>
           ) : (
@@ -1004,12 +1020,13 @@ useEffect(() => {
         </div>
 
         <button
+          type="button"
           onClick={() => {
             setAppForm({
               ...appForm,
               currentCountry: item.country,
               targetUniversity: isCourseCard ? item.universityName : item.name,
-              course: isCourseCard ? item.courseName : (item.courses?.[0] || '')
+              course: isCourseCard ? item.courseName : (item.courses && item.courses[0]) || ''
             });
             navigate('student-portal');
           }}
@@ -1020,8 +1037,7 @@ useEffect(() => {
       </div>
     );
   });
-})()}
-              
+})()}              
             </div>
           </section>
         )}
