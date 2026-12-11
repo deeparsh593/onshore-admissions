@@ -21,8 +21,9 @@ const ACTIVE_PAGE_KEY = 'onshore_active_page_v1';
 const SESSION_STORAGE_KEY = 'onshore_student_session_v1';
 const BACKUP_APPS_KEY = 'onshore_backup_apps_v1';
 const CUSTOM_INST_KEY = 'onshore_custom_institutions_v1';
- const INITIAL_BLOGS = [ 
-   {
+
+const INITIAL_BLOGS = [
+  {
     id: 'b1',
     title: 'Canada DLI Change & Study Permit Extension Rules (2026–2027 Guide)',
     category: 'Canada Onshore',
@@ -60,36 +61,36 @@ const STATUS_STEPS = [
 ];
 
 export default function App() {
- const [activePage, setActivePage] = useState(() => {
-  try {
-    return localStorage.getItem(ACTIVE_PAGE_KEY) || 'home';
-  } catch (_) {
-    return 'home';
-  }
-});
+  const [activePage, setActivePage] = useState(() => {
+    try {
+      return localStorage.getItem(ACTIVE_PAGE_KEY) || 'home';
+    } catch (_) {
+      return 'home';
+    }
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
- const [isAdminUnlocked, setIsAdminUnlocked] = useState(() => {
-  try {
-    return localStorage.getItem(ADMIN_SESSION_KEY) === 'true';
-  } catch (_) {
-    return false;
-  }
-});
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState(() => {
+    try {
+      return localStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  });
   const [authMode, setAuthMode] = useState('login');
-  const [authForm, setAuthForm] = useState({ name: '', email: '', password: '', country: 'Canada' });
+  const [authForm, setAuthForm] = useState({ name: '', email: '', password: '', country: 'Canada', phone: '' });
   const [authLoading, setAuthLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
   const [openDocStudentEmail, setOpenDocStudentEmail] = useState(null);
   const [offerLetters, setOfferLetters] = useState(() => {
-  try {
-    return JSON.parse(localStorage.getItem('onshore_offer_letters_v1') || '{}');
-  } catch (_) {
-    return {};
-  }
-});
+    try {
+      return JSON.parse(localStorage.getItem('onshore_offer_letters_v1') || '{}');
+    } catch (_) {
+      return {};
+    }
+  });
 
   const [universities, setUniversities] = useState(UNIVERSITIES_DATA);
   const [bulkJsonInput, setBulkJsonInput] = useState('');
@@ -103,7 +104,7 @@ export default function App() {
   const [typeFilter, setTypeFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
- const [appForm, setAppForm] = useState(() => {
+  const [appForm, setAppForm] = useState(() => {
     const defaults = {
       currentCountry: 'Canada',
       currentInstitution: '',
@@ -122,33 +123,34 @@ export default function App() {
     } catch (_) {}
     return defaults;
   });
+
   useEffect(() => {
     try {
       const { passportFile, transcriptFile, visaFile, ...persistableForm } = appForm;
       localStorage.setItem('toa_saved_app_form_v1', JSON.stringify(persistableForm));
     } catch (_) {}
   }, [appForm]);
+
   const [submittingApp, setSubmittingApp] = useState(false);
   const [profileForm, setProfileForm] = useState(() => {
     const defaults = {
-  fullNamePassport: '',
-  altPhone: '',
-  currentAddress: '',
-  permanentAddress: '',
-  passportNumber: '',
-  passportExpiry: '',
-  anyRefusal: 'No',
-  refusalLetter: '',
-  englishExamType: 'IELTS',
-  otherTestName: '',
-  englishExamDate: '',
-  overallScore: '',
-  readingScore: '',
-  listeningScore: '',
-  writingScore: '',
-  speakingScore: '',
-  otherDetails: '',
-refusalLetter: '',
+      fullNamePassport: '',
+      altPhone: '',
+      currentAddress: '',
+      permanentAddress: '',
+      passportNumber: '',
+      passportExpiry: '',
+      anyRefusal: 'No',
+      refusalLetter: '',
+      englishExamType: 'IELTS',
+      otherTestName: '',
+      englishExamDate: '',
+      overallScore: '',
+      readingScore: '',
+      listeningScore: '',
+      writingScore: '',
+      speakingScore: '',
+      otherDetails: '',
     };
     try {
       const saved = localStorage.getItem('toa_saved_profile_form_v1');
@@ -158,120 +160,122 @@ refusalLetter: '',
     } catch (_) {}
     return defaults;
   });
+
   useEffect(() => {
     try {
       const { refusalLetter, ...persistableProfile } = profileForm;
       localStorage.setItem('toa_saved_profile_form_v1', JSON.stringify(persistableProfile));
     } catch (_) {}
   }, [profileForm]);
-const [profileUpdated, setProfileUpdated] = useState(false);
-const [updatingProfile, setUpdatingProfile] = useState(false);
 
-const handleProfileUpdate = async (e) => {
-  e.preventDefault();
-  if (!currentUser?.email) return;
-  setUpdatingProfile(true);
-  try {
-    const examLabel =
-      profileForm.englishExamType === 'Other'
-        ? profileForm.otherTestName || 'Other'
-        : profileForm.englishExamType;
+  const [profileUpdated, setProfileUpdated] = useState(false);
+  const [updatingProfile, setUpdatingProfile] = useState(false);
 
-    const { error } = await supabase
-      .from('applications')
-      .update({
-        full_name_passport: profileForm.fullNamePassport,
-        alt_phone: profileForm.altPhone,
-        current_address: profileForm.currentAddress,
-        permanent_address: profileForm.permanentAddress,
-        passport_number: profileForm.passportNumber,
-        passport_expiry: profileForm.passportExpiry,
-        any_refusal: profileForm.anyRefusal,
-        refusal_letter:
-          profileForm.anyRefusal === 'Yes' ? profileForm.refusalLetter : '',
-        english_exam_type: examLabel,
-        english_exam_date: profileForm.englishExamDate,
-        overall_score: profileForm.overallScore,
-        reading_score: profileForm.readingScore,
-        listening_score: profileForm.listeningScore,
-        writing_score: profileForm.writingScore,
-        speaking_score: profileForm.speakingScore,
-        other_details: profileForm.otherDetails,
-        profile_updated: true,
-      })
-      .eq('student_email', currentUser.email);
+  const handleProfileUpdate = async (e) => {
+    e.preventDefault();
+    if (!currentUser?.email) return;
+    setUpdatingProfile(true);
+    try {
+      const examLabel =
+        profileForm.englishExamType === 'Other'
+          ? profileForm.otherTestName || 'Other'
+          : profileForm.englishExamType;
 
-    if (error) throw error;
-    setProfileUpdated(true);
-    showToast('Profile Updated!', 'Your profile is complete. You may now proceed to submit your application.');
-  } catch (err) {
-    setProfileUpdated(true);
-    showToast('Profile Saved!', 'Your profile and test details have been saved.');
-  } finally {
-    setUpdatingProfile(false);
-  }
-};
+      const { error } = await supabase
+        .from('applications')
+        .update({
+          full_name_passport: profileForm.fullNamePassport,
+          alt_phone: profileForm.altPhone,
+          current_address: profileForm.currentAddress,
+          permanent_address: profileForm.permanentAddress,
+          passport_number: profileForm.passportNumber,
+          passport_expiry: profileForm.passportExpiry,
+          any_refusal: profileForm.anyRefusal,
+          refusal_letter:
+            profileForm.anyRefusal === 'Yes' ? profileForm.refusalLetter : '',
+          english_exam_type: examLabel,
+          english_exam_date: profileForm.englishExamDate,
+          overall_score: profileForm.overallScore,
+          reading_score: profileForm.readingScore,
+          listening_score: profileForm.listeningScore,
+          writing_score: profileForm.writingScore,
+          speaking_score: profileForm.speakingScore,
+          other_details: profileForm.otherDetails,
+          profile_updated: true,
+        })
+        .eq('student_email', currentUser.email);
+
+      if (error) throw error;
+      setProfileUpdated(true);
+      showToast('Profile Updated!', 'Your profile is complete. You may now proceed to submit your application.');
+    } catch (err) {
+      setProfileUpdated(true);
+      showToast('Profile Saved!', 'Your profile and test details have been saved.');
+    } finally {
+      setUpdatingProfile(false);
+    }
+  };
 
   const [newBlog, setNewBlog] = useState({ title: '', category: 'Canada Onshore', excerpt: '', content: '' });
-const [currentUser, setCurrentUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
   const STUDENT_DOC_SLOTS = [
-  { id: 'tenth', label: '10th', required: true },
-  { id: 'twelfth', label: '12th', required: true },
-  { id: 'last_qualification', label: 'Last qualification if any', required: false },
-  { id: 'last_college_docs', label: 'Last college docs', required: true },
-  { id: 'visa_copy', label: 'Visa copy', required: true },
+    { id: 'tenth', label: '10th', required: true },
+    { id: 'twelfth', label: '12th', required: true },
+    { id: 'last_qualification', label: 'Last qualification if any', required: false },
+    { id: 'last_college_docs', label: 'Last college docs', required: true },
+    { id: 'visa_copy', label: 'Visa copy', required: true },
     { id: 'passport_copy', label: 'Passport', required: true },
-];
+  ];
 
-const [studentDocs, setStudentDocs] = useState(() => {
-  try {
-    return JSON.parse(localStorage.getItem('onshore_student_docs_v1') || '{}');
-  } catch (_) {
-    return {};
-  }
-});
-
-const handleDocUpload = (docId, label, file) => {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const ownerKey = currentUser?.email || 'guest_student';
-    const next = {
-      ...studentDocs,
-      [ownerKey]: {
-        ...(studentDocs[ownerKey] || {}),
-        [docId]: {
-          docId,
-          label,
-          fileName: file.name,
-          fileType: file.type || 'application/octet-stream',
-          dataUrl: reader.result,
-          updatedAt: new Date().toLocaleString(),
-        },
-      },
-    };
-    setStudentDocs(next);
+  const [studentDocs, setStudentDocs] = useState(() => {
     try {
-      localStorage.setItem('onshore_student_docs_v1', JSON.stringify(next));
-    } catch (_) {}
-    showToast('Document Saved', `${label} (${file.name}) uploaded.`);
+      return JSON.parse(localStorage.getItem('onshore_student_docs_v1') || '{}');
+    } catch (_) {
+      return {};
+    }
+  });
+
+  const handleDocUpload = (docId, label, file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const ownerKey = currentUser?.email || 'guest_student';
+      const next = {
+        ...studentDocs,
+        [ownerKey]: {
+          ...(studentDocs[ownerKey] || {}),
+          [docId]: {
+            docId,
+            label,
+            fileName: file.name,
+            fileType: file.type || 'application/octet-stream',
+            dataUrl: reader.result,
+            updatedAt: new Date().toLocaleString(),
+          },
+        },
+      };
+      setStudentDocs(next);
+      try {
+        localStorage.setItem('onshore_student_docs_v1', JSON.stringify(next));
+      } catch (_) {}
+      showToast('Document Saved', `${label} (${file.name}) uploaded.`);
+    };
+    reader.readAsDataURL(file);
   };
-  reader.readAsDataURL(file);
-};
 
-const handleDownloadDoc = (docItem) => {
-  if (!docItem?.dataUrl) return;
-  const link = document.createElement('a');
-  link.href = docItem.dataUrl;
-  link.download = docItem.fileName || `${docItem.docId}_document`;
-  link.click();
-};
+  const handleDownloadDoc = (docItem) => {
+    if (!docItem?.dataUrl) return;
+    const link = document.createElement('a');
+    link.href = docItem.dataUrl;
+    link.download = docItem.fileName || `${docItem.docId}_document`;
+    link.click();
+  };
 
-const whatsappInquiryUrl =
-  'https://wa.me/14313036515?text=' +
-  encodeURIComponent(
-    'Hi, I would like to inquire about admissions, college/university transfer, or study extension.'
-  );
+  const whatsappInquiryUrl =
+    'https://wa.me/14313036515?text=' +
+    encodeURIComponent(
+      'Hi, I would like to inquire about admissions, college/university transfer, or study extension.'
+    );
   const [toast, setToast] = useState(null);
   const showToast = (title, message) => {
     setToast({ title, message });
@@ -329,7 +333,7 @@ const whatsappInquiryUrl =
   ];
 
   const navigate = (page) => {
-  setActivePage(page);
+    setActivePage(page);
     try {
       localStorage.setItem(ACTIVE_PAGE_KEY, page);
     } catch (_) {}
@@ -343,13 +347,13 @@ const whatsappInquiryUrl =
     setAuthLoading(true);
     const cleanEmail = authForm.email.trim().toLowerCase();
     const existingApp = applications.find(
-      (a) => a.student_email && a.student_email.toLowerCase() === cleanEmail 
-        );
-      const derivedPhone =
-    authMode === 'signup'
-      ? (authForm.phone || '').trim()
-      : existingApp?.phone || (authForm.phone || '').trim();
-    
+      (a) => a.student_email && a.student_email.toLowerCase() === cleanEmail
+    );
+    const derivedPhone =
+      authMode === 'signup'
+        ? (authForm.phone || '').trim()
+        : existingApp?.phone || (authForm.phone || '').trim();
+
     const derivedName =
       authMode === 'signup'
         ? authForm.name.trim() || cleanEmail.split('@')[0]
@@ -383,24 +387,26 @@ const whatsappInquiryUrl =
     setCurrentUser(null);
     showToast('Logged Out', 'You have been signed out of the student portal.');
   };
+
   const handleApplicationSubmit = async (e) => {
     e.preventDefault();
     if (!currentUser) return;
     setSubmittingApp(true);
-const ownerKey = currentUser?.email || 'guest_student';
-const currentUserDocs = studentDocs[ownerKey] || {};
-const missingMandatory = STUDENT_DOC_SLOTS.filter(
-  (slot) => slot.required && !currentUserDocs[slot.id]?.fileName
-);
+    const ownerKey = currentUser?.email || 'guest_student';
+    const currentUserDocs = studentDocs[ownerKey] || {};
+    const missingMandatory = STUDENT_DOC_SLOTS.filter(
+      (slot) => slot.required && !currentUserDocs[slot.id]?.fileName
+    );
 
-if (missingMandatory.length > 0) {
-  setSubmittingApp(false);
-  showToast(
-    'Mandatory Documents Required',
-    `Please upload: ${missingMandatory.map((m) => m.label).join(', ')}`
-  );
-  return;
-}
+    if (missingMandatory.length > 0) {
+      setSubmittingApp(false);
+      showToast(
+        'Mandatory Documents Required',
+        `Please upload: ${missingMandatory.map((m) => m.label).join(', ')}`
+      );
+      return;
+    }
+
     const newApp = {
       id: `OA-${Math.floor(100000 + Math.random() * 900000)}`,
       student_name: currentUser.name,
@@ -426,8 +432,7 @@ if (missingMandatory.length > 0) {
       if (error) throw error;
       await fetchApplications();
       showToast('Application Submitted!', `Reference ID ${newApp.id} saved to database.`);
-    }
-    catch (err) {
+    } catch (err) {
       let existingBackup = [];
       try {
         existingBackup = JSON.parse(localStorage.getItem(BACKUP_APPS_KEY) || '[]');
@@ -438,9 +443,10 @@ if (missingMandatory.length > 0) {
       } catch (_) {}
       setApplications((prev) => [backupApp, ...prev]);
       showToast('Application Submitted!', `Reference ID ${newApp.id} saved successfully.`);
-    showToast('DB Sync Note', err?.message || 'Saved locally (check Supabase table/RLS).');
+      showToast('DB Sync Note', err?.message || 'Saved locally (check Supabase table/RLS).');
     }
-try {
+
+    try {
       await fetch('https://formsubmit.co/ajax/info@theonshoreadmissions.com', {
         method: 'POST',
         headers: {
@@ -523,67 +529,69 @@ try {
     }
   };
 
- const handleDownloadOfferLetter = (app) => {
-  const uploadedOffer = offerLetters?.[app.id];
-  if (uploadedOffer?.dataUrl) {
-    const link = document.createElement("a");
-    link.href = uploadedOffer.dataUrl;
-    link.download = uploadedOffer.fileName || `${app.id}_Offer_Letter.pdf`;
-    link.click();
-    showToast("Offer Letter Downloaded", `${link.download} saved.`);
-    return;
-  }
-  showToast("Offer Pending", "Offer letter file abhi upload nahi hui hai.");
-};
+  const handleDownloadOfferLetter = (app) => {
+    const uploadedOffer = offerLetters?.[app.id];
+    if (uploadedOffer?.dataUrl) {
+      const link = document.createElement("a");
+      link.href = uploadedOffer.dataUrl;
+      link.download = uploadedOffer.fileName || `${app.id}_Offer_Letter.pdf`;
+      link.click();
+      showToast("Offer Letter Downloaded", `${link.download} saved.`);
+      return;
+    }
+    showToast("Offer Pending", "Offer letter file abhi upload nahi hui hai.");
+  };
+
   const handleUploadOfferLetter = (appId, file) => {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const payload = {
-      fileName: file.name,
-      dataUrl: reader.result,
-      uploadedAt: new Date().toISOString(),
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const payload = {
+        fileName: file.name,
+        dataUrl: reader.result,
+        uploadedAt: new Date().toISOString(),
+      };
+      setOfferLetters((prev) => {
+        const updated = { ...(prev || {}), [appId]: payload };
+        try {
+          localStorage.setItem('onshore_offer_letters_v1', JSON.stringify(updated));
+        } catch (_) {}
+        return updated;
+      });
+      showToast('Offer Uploaded', `${file.name} attached to ${appId}.`);
     };
-    setOfferLetters((prev) => {
-      const updated = { ...(prev || {}), [appId]: payload };
-      try {
-        localStorage.setItem('onshore_offer_letters_v1', JSON.stringify(updated));
-      } catch (_) {}
-      return updated;
-    });
-    showToast('Offer Uploaded', `${file.name} attached to ${appId}.`);
-  };
-  reader.readAsDataURL(file);
-};
-const [hasAdminSecretLink, setHasAdminSecretLink] = useState(() =>
-  typeof window !== 'undefined' && window.location.hash === ADMIN_SECRET_HASH
-);
-
-useEffect(() => {
-  const syncAdminHash = () => {
-    const matched = window.location.hash === ADMIN_SECRET_HASH;
-    setHasAdminSecretLink(matched);
-    if (matched) {
-      setActivePage('admin-portal');
-    
-    } else {
-  setActivePage((prev) => (prev === 'admin-portal' ? 'home' : prev));
-}
+    reader.readAsDataURL(file);
   };
 
-  syncAdminHash();
-  window.addEventListener('hashchange', syncAdminHash);
-  return () => window.removeEventListener('hashchange', syncAdminHash);
-}, []);
+  const [hasAdminSecretLink, setHasAdminSecretLink] = useState(() =>
+    typeof window !== 'undefined' && window.location.hash === ADMIN_SECRET_HASH
+  );
+
+  useEffect(() => {
+    const syncAdminHash = () => {
+      const matched = window.location.hash === ADMIN_SECRET_HASH;
+      setHasAdminSecretLink(matched);
+      if (matched) {
+        setActivePage('admin-portal');
+      } else {
+        setActivePage((prev) => (prev === 'admin-portal' ? 'home' : prev));
+      }
+    };
+
+    syncAdminHash();
+    window.addEventListener('hashchange', syncAdminHash);
+    return () => window.removeEventListener('hashchange', syncAdminHash);
+  }, []);
+
   const handleAdminUnlock = (e) => {
     e.preventDefault();
     if (adminPasswordInput === ADMIN_PASSCODE) {
       setIsAdminUnlocked(true);
       try {
         localStorage.setItem(ADMIN_SESSION_KEY, 'true');
-     } catch (_) {}
+      } catch (_) {}
       showToast('Admin Access Granted', 'Welcome to Admin Dashboard.');
-   } else {
+    } else {
       showToast('Incorrect Password', 'Access denied.');
     }
   };
@@ -605,23 +613,23 @@ useEffect(() => {
     showToast('Blog Published', 'Your new onshore guide is now live.');
   };
 
- const filteredUniversities = universities.filter((u) => {
-  const matchesCountry = countryFilter === 'All' || u.country === countryFilter;
-  const matchesType =
-    typeFilter === 'All' ||
-    (u.courseName ? typeFilter === 'Course' : (u.type || 'University') === typeFilter);
-  const q = searchQuery.trim().toLowerCase();
-  const matchesQuery =
-    !q ||
-    (u.courseName || '').toLowerCase().includes(q) ||
-    (u.universityName || '').toLowerCase().includes(q) ||
-    (u.name || '').toLowerCase().includes(q) ||
-    (u.location || '').toLowerCase().includes(q) ||
-    (u.city || '').toLowerCase().includes(q) ||
-    (u.eligibility || '').toLowerCase().includes(q) ||
-    (u.courses || []).some((c) => c.toLowerCase().includes(q));
-  return matchesCountry && matchesType && matchesQuery;
-});
+  const filteredUniversities = universities.filter((u) => {
+    const matchesCountry = countryFilter === 'All' || u.country === countryFilter;
+    const matchesType =
+      typeFilter === 'All' ||
+      (u.courseName ? typeFilter === 'Course' : (u.type || 'University') === typeFilter);
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      (u.courseName || '').toLowerCase().includes(q) ||
+      (u.universityName || '').toLowerCase().includes(q) ||
+      (u.name || '').toLowerCase().includes(q) ||
+      (u.location || '').toLowerCase().includes(q) ||
+      (u.city || '').toLowerCase().includes(q) ||
+      (u.eligibility || '').toLowerCase().includes(q) ||
+      (u.courses || []).some((c) => c.toLowerCase().includes(q));
+    return matchesCountry && matchesType && matchesQuery;
+  });
 
   const studentApplications = currentUser
     ? applications.filter(
@@ -683,7 +691,6 @@ useEffect(() => {
               <User className="w-4 h-4" />
               {currentUser ? 'My Portal' : 'Student Login'}
             </button>
-           
           </div>
 
           <button
@@ -712,7 +719,6 @@ useEffect(() => {
               >
                 {currentUser ? 'My Portal' : 'Student Login'}
               </button>
-             
             </div>
           </div>
         )}
@@ -770,43 +776,45 @@ useEffect(() => {
                 </div>
               </div>
             </section>
-<section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden grid lg:grid-cols-12 items-center">
-          <div className="lg:col-span-6 h-72 sm:h-96 lg:h-full">
-            <img
-              src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80"
-              alt="International students counseling and onshore admissions support"
-              className="w-full h-full object-cover"
-            />
-          </div>
 
-          <div className="lg:col-span-6 p-7 sm:p-10 space-y-4">
-            <span className="inline-block text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
-              Who We Are
-            </span>
-            <h2 className="text-3xl font-bold text-slate-900 leading-tight">
-              Helping International Students Transition &amp; Grow Onshore
-            </h2>
-            <p className="text-slate-600 leading-relaxed">
-              Onshore Admissions supports students already studying in the USA, Canada, Australia, and the UK who want to change colleges or universities, switch courses, or extend their study pathways with clear guidance and direct institutional admissions.
-            </p>
-            <div className="pt-2 flex flex-wrap gap-3">
-              <button
-                onClick={() => navigate('universities')}
-                className="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition"
-              >
-                Explore Partner Institutions
-              </button>
-              <button
-                onClick={() => navigate('contact')}
-                className="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold transition"
-              >
-                Talk to an Advisor
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+            <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden grid lg:grid-cols-12 items-center">
+                <div className="lg:col-span-6 h-72 sm:h-96 lg:h-full">
+                  <img
+                    src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80"
+                    alt="International students counseling and onshore admissions support"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                <div className="lg:col-span-6 p-7 sm:p-10 space-y-4">
+                  <span className="inline-block text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
+                    Who We Are
+                  </span>
+                  <h2 className="text-3xl font-bold text-slate-900 leading-tight">
+                    Helping International Students Transition &amp; Grow Onshore
+                  </h2>
+                  <p className="text-slate-600 leading-relaxed">
+                    Onshore Admissions supports students already studying in the USA, Canada, Australia, and the UK who want to change colleges or universities, switch courses, or extend their study pathways with clear guidance and direct institutional admissions.
+                  </p>
+                  <div className="pt-2 flex flex-wrap gap-3">
+                    <button
+                      onClick={() => navigate('universities')}
+                      className="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition"
+                    >
+                      Explore Partner Institutions
+                    </button>
+                    <button
+                      onClick={() => navigate('contact')}
+                      className="px-5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold transition"
+                    >
+                      Talk to an Advisor
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <section className="max-w-7xl mx-auto px-4 py-16">
               <div className="text-center max-w-2xl mx-auto mb-12">
                 <h2 className="text-3xl font-bold text-slate-900">Specialized Onshore Transfer Destinations</h2>
@@ -817,7 +825,7 @@ useEffect(() => {
                   { country: 'Canada', tag: 'DLI Transfer & Study Extension', points: ['35+ Canadian Colleges & Universities', 'Post-Grad Diplomas, MBA & Master’s', 'PAL & Study Permit Extension Support'] },
                   { country: 'USA', tag: 'SEVIS I-20 Transfer & STEM', points: ['35+ US Universities & Colleges', 'STEM Master’s & MBA Programs', 'Smooth DSO SEVIS Record Release'] },
                   { country: 'Australia', tag: 'CoE Transfer & Subclass 500', points: ['30+ Australian Universities & Colleges', 'AQF Level Progression & Master’s', 'GS Requirement & Release Guidance'] },
-            { country: 'UK', tag: 'CAS Transfer & Student Visa Extension', points: ['UK Universities & Colleges', 'Graduate Route & Visa Extension', 'Onshore Course & Institution Switch'] },
+                  { country: 'UK', tag: 'CAS Transfer & Student Visa Extension', points: ['UK Universities & Colleges', 'Graduate Route & Visa Extension', 'Onshore Course & Institution Switch'] },
                 ].map((item) => (
                   <div key={item.country} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
                     <div>
@@ -900,111 +908,117 @@ useEffect(() => {
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">
-{filteredUniversities.map((item) => {
-  const isCourseCard = Boolean(item.courseName);
-  const ukIntakes = ['Jan 2027', 'May 2027', 'Sep 2027', 'Jan 2028', 'May 2028', 'Sep 2028'];
-  const intakesDisplay =
-    item.country === 'UK'
-      ? (item.intakeMonths || ['Jan', 'May', 'Sep'])
-          .map((m) => ukIntakes.find((slot) => slot.startsWith(m)) || m)
-          .join(' / ')
-      : item.intake;
+              {filteredUniversities.map((item) => {
+                const isCourseCard = Boolean(item.courseName);
+                const ukIntakes = ['Jan 2027', 'May 2027', 'Sep 2027', 'Jan 2028', 'May 2028', 'Sep 2028'];
+                const intakesDisplay =
+                  item.country === 'UK'
+                    ? (item.intakeMonths || ['Jan', 'May', 'Sep'])
+                        .map((m) => ukIntakes.find((slot) => slot.startsWith(m)) || m)
+                        .join(' / ')
+                    : item.intake;
 
-  return (
-    <div
-      key={item.id}
-      className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between"
-    >
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700">
-              {item.country}
-            </span>
-            <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
-              {isCourseCard ? 'Course' : item.type || 'University'}
-            </span>
-          </div>
-          {!isCourseCard && item.scholarship && (
-            <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
-              {item.scholarship}
-            </span>
-          )}
-        </div>
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700">
+                            {item.country}
+                          </span>
+                          <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
+                            {isCourseCard ? 'Course' : item.type || 'University'}
+                          </span>
+                        </div>
+                        {!isCourseCard && item.scholarship && (
+                          <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+                            {item.scholarship}
+                          </span>
+                        )}
+                      </div>
 
-        {isCourseCard ? (
-          <>
-            <h3 className="text-xl font-bold text-slate-900 mt-3">
-              {item.courseName}
-            </h3>
-            <p className="text-sm font-semibold text-blue-700 mt-1">
-              {item.universityName}
-            </p>
-            <div className="mt-4 space-y-1.5 text-xs text-slate-600 border-t border-slate-100 pt-3">
-              <p><strong className="text-slate-800">Location:</strong> {item.location}</p>
-              <p><strong className="text-slate-800">Tuition Fees / Year ({item.currency || 'GBP'}):</strong> {item.tuitionFeePerYear}</p>
-              <p><strong className="text-slate-800">Min. Deposit for CAS:</strong> {item.minDepositForCAS}</p>
-              <p><strong className="text-slate-800">Duration:</strong> {item.duration}</p>
-              <p><strong className="text-slate-800">Upcoming Intakes:</strong> {intakesDisplay}</p>
-              <p><strong className="text-slate-800">English Requirement:</strong> {item.englishRequirement || 'Waiver'}</p>
+                      {isCourseCard ? (
+                        <>
+                          <h3 className="text-xl font-bold text-slate-900 mt-3">
+                            {item.courseName}
+                          </h3>
+                          <p className="text-sm font-semibold text-blue-700 mt-1">
+                            {item.universityName}
+                          </p>
+                          <div className="mt-4 space-y-1.5 text-xs text-slate-600 border-t border-slate-100 pt-3">
+                            <p><strong className="text-slate-800">Location:</strong> {item.location}</p>
+                            <p><strong className="text-slate-800">Tuition Fees / Year ({item.currency || 'GBP'}):</strong> {item.tuitionFeePerYear}</p>
+                            <p><strong className="text-slate-800">Min. Deposit for CAS:</strong> {item.minDepositForCAS}</p>
+                            <p><strong className="text-slate-800">Duration:</strong> {item.duration}</p>
+                            <p><strong className="text-slate-800">Upcoming Intakes:</strong> {intakesDisplay}</p>
+                            <p><strong className="text-slate-800">English Requirement:</strong> {item.englishRequirement || 'Waiver'}</p>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <h3 className="text-xl font-bold text-slate-900 mt-3">{item.name}</h3>
+                          <div className="flex flex-wrap gap-4 text-xs text-slate-500 mt-2">
+                            <span className="flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5" />
+                              {item.city}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5" />
+                              {intakesDisplay}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <DollarSign className="w-3.5 h-3.5" />
+                              {item.tuition}
+                            </span>
+                          </div>
+                          {item.eligibility && (
+                            <div className="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
+                              <p className="text-[11px] font-bold uppercase text-amber-800">
+                                Onshore Transfer Eligibility
+                              </p>
+                              <p className="text-xs text-slate-700 mt-0.5">{item.eligibility}</p>
+                            </div>
+                          )}
+                          <ul className="mt-4 pt-3 border-t border-slate-100 space-y-1.5">
+                            {(item.courses || []).map((course, idx) => (
+                              <li key={idx} className="text-sm text-slate-700 flex items-center gap-2">
+                                <div className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                                {course}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppForm({
+                          ...appForm,
+                          currentCountry: item.country,
+                          targetUniversity: isCourseCard ? item.universityName : item.name,
+                          course: isCourseCard ? item.courseName : (item.courses && item.courses[0]) || ''
+                        });
+                        navigate('student-portal');
+                      }}
+                      className="mt-6 w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition"
+                    >
+                      Apply to {isCourseCard ? item.courseName + ' (' + item.universityName + ')' : item.name.split(' (')[0]}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
-          </>
-        ) : (
-          <>
-            <h3 className="text-xl font-bold text-slate-900 mt-3">{item.name}</h3>
-            <div className="flex flex-wrap gap-4 text-xs text-slate-500 mt-2">
-              <span className="flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" />
-                {item.city}
-              </span>
-              <span className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" />
-                {intakesDisplay}
-              </span>
-              <span className="flex items-center gap-1">
-                <DollarSign className="w-3.5 h-3.5" />
-                {item.tuition}
-              </span>
-            </div>
-            {item.eligibility && (
-              <div className="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
-                <p className="text-[11px] font-bold uppercase text-amber-800">
-                  Onshore Transfer Eligibility
-                </p>
-                <p className="text-xs text-slate-700 mt-0.5">{item.eligibility}</p>
-              </div>
-            )}
-            <ul className="mt-4 pt-3 border-t border-slate-100 space-y-1.5">
-              {(item.courses || []).map((course, idx) => (
-                <li key={idx} className="text-sm text-slate-700 flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
-                  {course}
-                </li>
-              ))}
-            </ul>
-          </>
+          </section>
         )}
-      </div>
 
-      <button
-        type="button"
-        onClick={() => {
-          setAppForm({
-            ...appForm,
-            currentCountry: item.country,
-            targetUniversity: isCourseCard ? item.universityName : item.name,
-            course: isCourseCard ? item.courseName : (item.courses && item.courses[0]) || ''
-          });
-          navigate('student-portal');
-        }}
-        className="mt-6 w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold transition"
-      >
-        Apply to {isCourseCard ? item.courseName + ' (' + item.universityName + ')' : item.name.split(' (')[0]}
-      </button>
-    </div>
-  );
-})}      
-              {!currentUser ? (
+        {activePage === 'student-portal' && (
+          <section className="max-w-7xl mx-auto px-4 py-12">
+            {!currentUser ? (
               <div className="max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-200 shadow-lg space-y-5">
                 <div className="flex rounded-xl bg-slate-100 p-1">
                   <button
@@ -1113,7 +1127,7 @@ useEffect(() => {
                 </form>
               </div>
             ) : (
-                               <div className="space-y-8">
+              <div className="space-y-8">
                 <div className="bg-white rounded-2xl p-6 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1 rounded-full">Student Account</span>
@@ -1129,244 +1143,245 @@ useEffect(() => {
                 </div>
 
                 <div className="bg-white rounded-2xl p-6 border border-slate-200 mb-8">
-  <div className="flex items-center justify-between mb-4">
-    <div>
-      <h2 className="text-lg font-bold text-slate-900">Student Profile & Test Details</h2>
-      <p className="text-xs text-slate-500">
-        {profileUpdated
-          ? 'Profile updated! Ab aap neeche apni application submit kar sakte hain.'
-          : 'Pehle ye form fill karke Update dabayein, uske baad hi Submit Application active hoga.'}
-      </p>
-    </div>
-    {profileUpdated && (
-      <span className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700">
-        Updated
-      </span>
-    )}
-  </div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900">Student Profile & Test Details</h2>
+                      <p className="text-xs text-slate-500">
+                        {profileUpdated
+                          ? 'Profile updated! Ab aap neeche apni application submit kar sakte hain.'
+                          : 'Pehle ye form fill karke Update dabayein, uske baad hi Submit Application active hoga.'}
+                      </p>
+                    </div>
+                    {profileUpdated && (
+                      <span className="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700">
+                        Updated
+                      </span>
+                    )}
+                  </div>
 
-  <form onSubmit={handleProfileUpdate} className="space-y-4">
-    <div className="grid md:grid-cols-2 gap-4">
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name as per Passport</label>
-        <input
-          type="text"
-          required
-          value={profileForm.fullNamePassport}
-          onChange={(e) => setProfileForm({ ...profileForm, fullNamePassport: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                  <form onSubmit={handleProfileUpdate} className="space-y-4">
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name as per Passport</label>
+                        <input
+                          type="text"
+                          required
+                          value={profileForm.fullNamePassport}
+                          onChange={(e) => setProfileForm({ ...profileForm, fullNamePassport: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Alternate Contact Number</label>
-        <input
-          type="tel"
-          required
-          value={profileForm.altPhone}
-          onChange={(e) => setProfileForm({ ...profileForm, altPhone: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Alternate Contact Number</label>
+                        <input
+                          type="tel"
+                          required
+                          value={profileForm.altPhone}
+                          onChange={(e) => setProfileForm({ ...profileForm, altPhone: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Current Address</label>
-        <input
-          type="text"
-          required
-          value={profileForm.currentAddress}
-          onChange={(e) => setProfileForm({ ...profileForm, currentAddress: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Current Address</label>
+                        <input
+                          type="text"
+                          required
+                          value={profileForm.currentAddress}
+                          onChange={(e) => setProfileForm({ ...profileForm, currentAddress: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Permanent Address</label>
-        <input
-          type="text"
-          required
-          value={profileForm.permanentAddress}
-          onChange={(e) => setProfileForm({ ...profileForm, permanentAddress: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Permanent Address</label>
+                        <input
+                          type="text"
+                          required
+                          value={profileForm.permanentAddress}
+                          onChange={(e) => setProfileForm({ ...profileForm, permanentAddress: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Passport Number</label>
-        <input
-          type="text"
-          required
-          value={profileForm.passportNumber}
-          onChange={(e) => setProfileForm({ ...profileForm, passportNumber: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Passport Number</label>
+                        <input
+                          type="text"
+                          required
+                          value={profileForm.passportNumber}
+                          onChange={(e) => setProfileForm({ ...profileForm, passportNumber: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Passport Expiry Date</label>
-        <input
-          type="date"
-          required
-          value={profileForm.passportExpiry}
-          onChange={(e) => setProfileForm({ ...profileForm, passportExpiry: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
-    </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Passport Expiry Date</label>
+                        <input
+                          type="date"
+                          required
+                          value={profileForm.passportExpiry}
+                          onChange={(e) => setProfileForm({ ...profileForm, passportExpiry: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
+                    </div>
 
-    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-      <div className="flex flex-wrap items-center gap-6">
-        <span className="text-xs font-semibold text-slate-700">Any Refusal?</span>
-        <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
-          <input
-            type="radio"
-            name="anyRefusal"
-            checked={profileForm.anyRefusal === 'Yes'}
-            onChange={() => setProfileForm({ ...profileForm, anyRefusal: 'Yes' })}
-          />
-          Yes
-        </label>
-        <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
-          <input
-            type="radio"
-            name="anyRefusal"
-            checked={profileForm.anyRefusal === 'No'}
-            onChange={() => setProfileForm({ ...profileForm, anyRefusal: 'No', refusalLetter: '' })}
-          />
-          No
-        </label>
-      </div>
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex flex-wrap items-center gap-6">
+                        <span className="text-xs font-semibold text-slate-700">Any Refusal?</span>
+                        <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="radio"
+                            name="anyRefusal"
+                            checked={profileForm.anyRefusal === 'Yes'}
+                            onChange={() => setProfileForm({ ...profileForm, anyRefusal: 'Yes' })}
+                          />
+                          Yes
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="radio"
+                            name="anyRefusal"
+                            checked={profileForm.anyRefusal === 'No'}
+                            onChange={() => setProfileForm({ ...profileForm, anyRefusal: 'No', refusalLetter: '' })}
+                          />
+                          No
+                        </label>
+                      </div>
 
-      {profileForm.anyRefusal === 'Yes' && (
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">
-            Refusal Letter (Upload if any)
-          </label>
-          <input
-            type="file"
-            onChange={(e) =>
-              setProfileForm({ ...profileForm, refusalLetter: e.target.files?.[0]?.name || '' })
-            }
-            className="w-full text-xs text-slate-600"
-          />
-          {profileForm.refusalLetter && (
-            <p className="text-xs text-emerald-700 mt-1">Selected: {profileForm.refusalLetter}</p>
-          )}
-        </div>
-      )}
-    </div>
+                      {profileForm.anyRefusal === 'Yes' && (
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Refusal Letter (Upload if any)
+                          </label>
+                          <input
+                            type="file"
+                            onChange={(e) =>
+                              setProfileForm({ ...profileForm, refusalLetter: e.target.files?.[0]?.name || '' })
+                            }
+                            className="w-full text-xs text-slate-600"
+                          />
+                          {profileForm.refusalLetter && (
+                            <p className="text-xs text-emerald-700 mt-1">Selected: {profileForm.refusalLetter}</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
 
-    <div className="grid md:grid-cols-3 gap-4">
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">English Exam Type</label>
-        <select
-          value={profileForm.englishExamType}
-          onChange={(e) => setProfileForm({ ...profileForm, englishExamType: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        >
-          <option value="IELTS">IELTS</option>
-          <option value="PTE">PTE</option>
-          <option value="Duolingo">Duolingo</option>
-          <option value="TOEFL">TOEFL</option>
-          <option value="Other">Other Test</option>
-        </select>
-      </div>
+                    <div className="grid md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">English Exam Type</label>
+                        <select
+                          value={profileForm.englishExamType}
+                          onChange={(e) => setProfileForm({ ...profileForm, englishExamType: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        >
+                          <option value="IELTS">IELTS</option>
+                          <option value="PTE">PTE</option>
+                          <option value="Duolingo">Duolingo</option>
+                          <option value="TOEFL">TOEFL</option>
+                          <option value="Other">Other Test</option>
+                        </select>
+                      </div>
 
-      {profileForm.englishExamType === 'Other' && (
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Other Test Name</label>
-          <input
-            type="text"
-            placeholder="Test ka naam likhein"
-            value={profileForm.otherTestName}
-            onChange={(e) => setProfileForm({ ...profileForm, otherTestName: e.target.value })}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
-      )}
+                      {profileForm.englishExamType === 'Other' && (
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">Other Test Name</label>
+                          <input
+                            type="text"
+                            placeholder="Test ka naam likhein"
+                            value={profileForm.otherTestName}
+                            onChange={(e) => setProfileForm({ ...profileForm, otherTestName: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                          />
+                        </div>
+                      )}
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Test Exam Date</label>
-        <input
-          type="date"
-          value={profileForm.englishExamDate}
-          onChange={(e) => setProfileForm({ ...profileForm, englishExamDate: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Test Exam Date</label>
+                        <input
+                          type="date"
+                          value={profileForm.englishExamDate}
+                          onChange={(e) => setProfileForm({ ...profileForm, englishExamDate: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Overall Score</label>
-        <input
-          type="text"
-          value={profileForm.overallScore}
-          onChange={(e) => setProfileForm({ ...profileForm, overallScore: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Overall Score</label>
+                        <input
+                          type="text"
+                          value={profileForm.overallScore}
+                          onChange={(e) => setProfileForm({ ...profileForm, overallScore: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Reading Score</label>
-        <input
-          type="text"
-          value={profileForm.readingScore}
-          onChange={(e) => setProfileForm({ ...profileForm, readingScore: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Reading Score</label>
+                        <input
+                          type="text"
+                          value={profileForm.readingScore}
+                          onChange={(e) => setProfileForm({ ...profileForm, readingScore: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Listening Score</label>
-        <input
-          type="text"
-          value={profileForm.listeningScore}
-          onChange={(e) => setProfileForm({ ...profileForm, listeningScore: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Listening Score</label>
+                        <input
+                          type="text"
+                          value={profileForm.listeningScore}
+                          onChange={(e) => setProfileForm({ ...profileForm, listeningScore: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Writing Score</label>
-        <input
-          type="text"
-          value={profileForm.writingScore}
-          onChange={(e) => setProfileForm({ ...profileForm, writingScore: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Writing Score</label>
+                        <input
+                          type="text"
+                          value={profileForm.writingScore}
+                          onChange={(e) => setProfileForm({ ...profileForm, writingScore: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Speaking Score</label>
-        <input
-          type="text"
-          value={profileForm.speakingScore}
-          onChange={(e) => setProfileForm({ ...profileForm, speakingScore: e.target.value })}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-        />
-      </div>
-    </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Speaking Score</label>
+                        <input
+                          type="text"
+                          value={profileForm.speakingScore}
+                          onChange={(e) => setProfileForm({ ...profileForm, speakingScore: e.target.value })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                      </div>
+                    </div>
 
-    <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-1">
-        Any other detail you want to share
-      </label>
-      <textarea
-        rows={3}
-        value={profileForm.otherDetails}
-        onChange={(e) => setProfileForm({ ...profileForm, otherDetails: e.target.value })}
-        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-      />
-    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Any other detail you want to share
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={profileForm.otherDetails}
+                        onChange={(e) => setProfileForm({ ...profileForm, otherDetails: e.target.value })}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                      />
+                    </div>
 
-    <button
-      type="submit"
-      disabled={updatingProfile}
-      className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-50"
-    >
-      {updatingProfile ? 'Updating...' : 'Update'}
-    </button>
-  </form>
-</div>
+                    <button
+                      type="submit"
+                      disabled={updatingProfile}
+                      className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-50"
+                    >
+                      {updatingProfile ? 'Updating...' : 'Update'}
+                    </button>
+                  </form>
+                </div>
+
                 <div className="grid lg:grid-cols-12 gap-8">
                   <div className="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 h-fit">
                     <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
@@ -1400,44 +1415,43 @@ useEffect(() => {
                       </div>
 
                       <div>
-  <label className="block text-xs font-semibold text-slate-700 mb-1">
-    Target Institution ({universities.length} Available)
-  </label>
-  <select
-    value={appForm.targetUniversity}
-    onChange={(e) => {
-      const chosenUniName = e.target.value;
-      const matchedItems = universities.filter(
-        (u) => (u.universityName || u.name) === chosenUniName
-      );
-      const allCoursesForUni = matchedItems.flatMap((u) =>
-        u.courseName ? [u.courseName] : (u.courses || [])
-      );
-      setAppForm({
-        ...appForm,
-        targetUniversity: chosenUniName,
-        course: allCoursesForUni.includes(appForm.course)
-          ? appForm.course
-          : (allCoursesForUni[0] || appForm.course || '')
-      });
-    }}
-    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-  >
-    {[...new Set(universities.map((u) => u.universityName || u.name).filter(Boolean))].map(
-      (uniName) => {
-        const sampleUni = universities.find(
-          (u) => (u.universityName || u.name) === uniName
-        );
-        return (
-          <option key={uniName} value={uniName}>
-            {uniName} ({sampleUni?.country || ''})
-          </option>
-        );
-      }
-    )}
-  </select>
-</div>
-                  
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Target Institution ({universities.length} Available)
+                        </label>
+                        <select
+                          value={appForm.targetUniversity}
+                          onChange={(e) => {
+                            const chosenUniName = e.target.value;
+                            const matchedItems = universities.filter(
+                              (u) => (u.universityName || u.name) === chosenUniName
+                            );
+                            const allCoursesForUni = matchedItems.flatMap((u) =>
+                              u.courseName ? [u.courseName] : (u.courses || [])
+                            );
+                            setAppForm({
+                              ...appForm,
+                              targetUniversity: chosenUniName,
+                              course: allCoursesForUni.includes(appForm.course)
+                                ? appForm.course
+                                : (allCoursesForUni[0] || appForm.course || '')
+                            });
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
+                        >
+                          {[...new Set(universities.map((u) => u.universityName || u.name).filter(Boolean))].map(
+                            (uniName) => {
+                              const sampleUni = universities.find(
+                                (u) => (u.universityName || u.name) === uniName
+                              );
+                              return (
+                                <option key={uniName} value={uniName}>
+                                  {uniName} ({sampleUni?.country || ''})
+                                </option>
+                              );
+                            }
+                          )}
+                        </select>
+                      </div>
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Program / Course</label>
@@ -1463,70 +1477,70 @@ useEffect(() => {
                         </select>
                       </div>
 
-                  <div className="pt-3 border-t border-slate-200 space-y-3">
-  <div className="flex flex-wrap items-center justify-between gap-2">
-    <div>
-      <p className="text-xs font-bold text-slate-800">Required Documents</p>
-   <p className="text-[11px] text-slate-500">
-  Upload required files or click Change Document to replace an incorrect file.
-</p>
-    </div>
-    <a
-      href={whatsappInquiryUrl}
-      target="_blank"
-      rel="noreferrer"
-      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
-    >
-      WhatsApp (+14313036515)
-    </a>
-  </div>
+                      <div className="pt-3 border-t border-slate-200 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-bold text-slate-800">Required Documents</p>
+                            <p className="text-[11px] text-slate-500">
+                              Upload required files or click Change Document to replace an incorrect file.
+                            </p>
+                          </div>
+                          <a
+                            href={whatsappInquiryUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
+                          >
+                            WhatsApp (+14313036515)
+                          </a>
+                        </div>
 
-  {STUDENT_DOC_SLOTS.map((slot) => {
-    const ownerKey = currentUser?.email || 'guest_student';
-    const uploaded = studentDocs[ownerKey]?.[slot.id];
-    return (
-      <div
-        key={slot.id}
-        className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60"
-      >
-        <div className="min-w-0">
-          <div className="text-xs font-semibold text-slate-900">
-            {slot.label}{' '}
-            <span className="font-normal text-slate-500">
-              ({slot.required ? 'Mandatory' : 'Optional'})
-            </span>
-          </div>
-          <div className="text-[11px] text-slate-600 truncate">
-            {uploaded ? `Uploaded: ${uploaded.fileName}` : 'Not uploaded yet'}
-          </div>
-        </div>
+                        {STUDENT_DOC_SLOTS.map((slot) => {
+                          const ownerKey = currentUser?.email || 'guest_student';
+                          const uploaded = studentDocs[ownerKey]?.[slot.id];
+                          return (
+                            <div
+                              key={slot.id}
+                              className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-slate-900">
+                                  {slot.label}{' '}
+                                  <span className="font-normal text-slate-500">
+                                    ({slot.required ? 'Mandatory' : 'Optional'})
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-slate-600 truncate">
+                                  {uploaded ? `Uploaded: ${uploaded.fileName}` : 'Not uploaded yet'}
+                                </div>
+                              </div>
 
-        <label className="shrink-0 cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-semibold">
-          {uploaded ? 'Change Document' : 'Upload'}
-          <input
-            type="file"
-            className="hidden"
-            onChange={(e) => handleDocUpload(slot.id, slot.label, e.target.files?.[0])}
-          />
-        </label>
-      </div>
-    );
-  })}
-</div>
-                   <button
-  type="submit"
-  disabled={submittingApp || !profileUpdated}
-  className="w-full py-3 rounded-xl bg-slate-900 text-white font-semibold disabled:opacity-50"
->
-  {submittingApp
-    ? 'Submitting...'
-    : !profileUpdated
-    ? 'Update profile to continue'
-    : 'Submit Application'}
-</button>
+                              <label className="shrink-0 cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-semibold">
+                                {uploaded ? 'Change Document' : 'Upload'}
+                                <input
+                                  type="file"
+                                  className="hidden"
+                                  onChange={(e) => handleDocUpload(slot.id, slot.label, e.target.files?.[0])}
+                                />
+                              </label>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submittingApp || !profileUpdated}
+                        className="w-full py-3 rounded-xl bg-slate-900 text-white font-semibold disabled:opacity-50"
+                      >
+                        {submittingApp
+                          ? 'Submitting...'
+                          : !profileUpdated
+                          ? 'Update profile to continue'
+                          : 'Submit Application'}
+                      </button>
                     </form>
                   </div>
-                  
 
                   <div className="lg:col-span-7 space-y-4">
                     <div className="flex items-center justify-between">
@@ -1570,7 +1584,7 @@ useEffect(() => {
                     )}
                   </div>
                 </div>
-                               </div>
+              </div>
             )}
           </section>
         )}
@@ -1608,7 +1622,7 @@ useEffect(() => {
                   </div>
                   <div className="flex gap-2">
                     <button onClick={fetchApplications} className="px-4 py-2 rounded-xl bg-white/10 text-sm font-semibold">Refresh Data</button>
-                  <button onClick={() => { setIsAdminUnlocked(false); try { localStorage.removeItem(ADMIN_SESSION_KEY); } catch (_) {} }} className="px-4 py-2 rounded-xl bg-red-600 text-sm font-semibold">Lock Admin</button>
+                    <button onClick={() => { setIsAdminUnlocked(false); try { localStorage.removeItem(ADMIN_SESSION_KEY); } catch (_) {} }} className="px-4 py-2 rounded-xl bg-red-600 text-sm font-semibold">Lock Admin</button>
                   </div>
                 </div>
 
@@ -1653,19 +1667,19 @@ useEffect(() => {
                                   ))}
                                 </select>
                                 {(app.status === 'Conditional Offer Issued' || app.status === 'Unconditional Offer Letter Ready') && (
-  <div className="mt-2 space-y-1">
-    <label className="block text-[11px] font-semibold text-emerald-700">Upload Offer Letter</label>
-    <input
-      type="file"
-      accept=".pdf,.png,.jpg,.jpeg"
-      onChange={(e) => handleUploadOfferLetter(app.id, e.target.files?.[0])}
-      className="block w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
-    />
-    {offerLetters?.[app.id]?.fileName && (
-      <p className="text-[11px] text-emerald-800 truncate">Uploaded: {offerLetters[app.id].fileName}</p>
-    )}
-  </div>
-)}
+                                  <div className="mt-2 space-y-1">
+                                    <label className="block text-[11px] font-semibold text-emerald-700">Upload Offer Letter</label>
+                                    <input
+                                      type="file"
+                                      accept=".pdf,.png,.jpg,.jpeg"
+                                      onChange={(e) => handleUploadOfferLetter(app.id, e.target.files?.[0])}
+                                      className="block w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
+                                    />
+                                    {offerLetters?.[app.id]?.fileName && (
+                                      <p className="text-[11px] text-emerald-800 truncate">Uploaded: {offerLetters[app.id].fileName}</p>
+                                    )}
+                                  </div>
+                                )}
                               </td>
                               <td className="py-4 px-4"><button type="button" onClick={() => setOpenDocStudentEmail(openDocStudentEmail === app.student_email ? null : app.student_email)} className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs">Docs</button></td>
                             </tr>
@@ -1675,35 +1689,36 @@ useEffect(() => {
                     </div>
                   )}
                 </div>
+
                 {openDocStudentEmail && (
-  <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-    <div className="flex items-center justify-between gap-2">
-      <h3 className="font-bold text-base text-slate-900">Student Documents: {openDocStudentEmail}</h3>
-      <button type="button" onClick={() => setOpenDocStudentEmail(null)} className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Close</button>
-    </div>
-    {(!studentDocs[openDocStudentEmail] || Object.keys(studentDocs[openDocStudentEmail]).length === 0) ? (
-      <p className="text-sm text-slate-500">Is student ne abhi koi document upload nahi kiya hai.</p>
-    ) : (
-      <div className="space-y-2">
-        {STUDENT_DOC_SLOTS.map((slot) => {
-          const item = studentDocs[openDocStudentEmail]?.[slot.id];
-          return (
-            <div key={slot.id} className="flex flex-wrap items-center justify-between gap-2 text-sm py-2 px-3 rounded-xl border border-slate-100 bg-slate-50/50">
-              <div>
-                <span className="font-medium text-slate-800">{slot.label}</span>
-                <span className="text-xs text-slate-500 ml-1">({slot.required ? 'Mandatory' : 'Optional'})</span>
-                <span className="text-slate-600 ml-2">{item ? item.fileName : 'Pending'}</span>
-              </div>
-              {item?.dataUrl && (
-                <a href={item.dataUrl} download={item.fileName || `${slot.id}.pdf`} className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Download</a>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    )}
-  </div>
-)}
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-bold text-base text-slate-900">Student Documents: {openDocStudentEmail}</h3>
+                      <button type="button" onClick={() => setOpenDocStudentEmail(null)} className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+                    </div>
+                    {(!studentDocs[openDocStudentEmail] || Object.keys(studentDocs[openDocStudentEmail]).length === 0) ? (
+                      <p className="text-sm text-slate-500">Is student ne abhi koi document upload nahi kiya hai.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {STUDENT_DOC_SLOTS.map((slot) => {
+                          const item = studentDocs[openDocStudentEmail]?.[slot.id];
+                          return (
+                            <div key={slot.id} className="flex flex-wrap items-center justify-between gap-2 text-sm py-2 px-3 rounded-xl border border-slate-100 bg-slate-50/50">
+                              <div>
+                                <span className="font-medium text-slate-800">{slot.label}</span>
+                                <span className="text-xs text-slate-500 ml-1">({slot.required ? 'Mandatory' : 'Optional'})</span>
+                                <span className="text-slate-600 ml-2">{item ? item.fileName : 'Pending'}</span>
+                              </div>
+                              {item?.dataUrl && (
+                                <a href={item.dataUrl} download={item.fileName || `${slot.id}.pdf`} className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Download</a>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="grid md:grid-cols-2 gap-6">
                   <div className="bg-white rounded-2xl p-6 border border-slate-200">
@@ -1883,6 +1898,7 @@ useEffect(() => {
           <p>Official Support: info@theonshoreadmissions.com</p>
         </div>
       </footer>
+
       {activePage === 'home' && (
         <a
           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_DEFAULT_TEXT)}`}
