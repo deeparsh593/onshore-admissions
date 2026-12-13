@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import {
   GraduationCap, Globe, FileText, CheckCircle2, Clock, Download,
   Upload, Mail, Briefcase, Building2, UserCheck, ShieldCheck,
-  Search, ChevronRight, ArrowRight, Plus, LogOut, User, MapPin,
+  Search, ChevronRight, ChevronLeft, ArrowRight, Plus, LogOut, User, MapPin,
   DollarSign, Calendar, Send, Menu, X, Sparkles, Lock, Eye, EyeOff
 } from 'lucide-react';
 import { UNIVERSITIES_DATA } from './universitiesData';
@@ -52,6 +52,45 @@ const INITIAL_BLOGS = [
   }
 ];
 
+const DESTINATION_SLIDES = [
+  {
+    country: 'Canada',
+    tag: 'DLI Transfer & Study Extension',
+    points: [
+      '35+ Canadian Colleges & Universities',
+      'Post-Grad Diplomas, MBA & Master’s',
+      'PAL & Study Permit Extension Support'
+    ]
+  },
+  {
+    country: 'USA',
+    tag: 'SEVIS I-20 Transfer & STEM',
+    points: [
+      '35+ US Universities & Colleges',
+      'STEM Master’s & MBA Programs',
+      'Smooth DSO SEVIS Record Release'
+    ]
+  },
+  {
+    country: 'Australia',
+    tag: 'CoE Transfer & Subclass 500',
+    points: [
+      '30+ Australian Universities & Colleges',
+      'AQF Level Progression & Master’s',
+      'GS Requirement & Release Guidance'
+    ]
+  },
+  {
+    country: 'UK',
+    tag: 'CAS Transfer & Student Visa Extension',
+    points: [
+      'UK Universities & Colleges',
+      'Graduate Route & Visa Extension',
+      'Onshore Course & Institution Switch'
+    ]
+  }
+];
+
 const STATUS_STEPS = [
   'Documents Received & Verified',
   'Submitted to University Admissions',
@@ -70,6 +109,8 @@ export default function App() {
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const destinationSliderRef = useRef(null);
+  const [activeDestinationIndex, setActiveDestinationIndex] = useState(0);
 
   const [isAdminUnlocked, setIsAdminUnlocked] = useState(() => {
     try {
@@ -359,6 +400,31 @@ export default function App() {
     setMobileMenuOpen(false);
     setSelectedBlog(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const scrollDestinationSlider = (directionOrIndex) => {
+    const container = destinationSliderRef.current;
+    if (!container) return;
+
+    const total = DESTINATION_SLIDES.length;
+    let targetIndex = activeDestinationIndex;
+
+    if (typeof directionOrIndex === 'number') {
+      targetIndex = ((directionOrIndex % total) + total) % total;
+    } else if (directionOrIndex === 'prev') {
+      targetIndex = (activeDestinationIndex - 1 + total) % total;
+    } else {
+      targetIndex = (activeDestinationIndex + 1) % total;
+    }
+
+    setActiveDestinationIndex(targetIndex);
+    const cardEl = container.children[targetIndex];
+    if (cardEl) {
+      container.scrollTo({
+        left: cardEl.offsetLeft - container.offsetLeft,
+        behavior: 'smooth',
+      });
+    }
   };
 
   const handleAuthSubmit = (e) => {
@@ -940,33 +1006,60 @@ export default function App() {
             </section>
 
             <section className="max-w-7xl mx-auto px-4 py-16">
-              <div className="text-center max-w-2xl mx-auto mb-12">
-                <h2 className="text-3xl font-bold text-slate-900">Specialized Onshore Transfer Destinations</h2>
-                <p className="text-slate-600 mt-2">Select your current study country to browse partner universities, colleges, and eligibility.</p>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div className="max-w-2xl">
+                  <h2 className="text-3xl font-bold text-slate-900">Specialized Onshore Transfer Destinations</h2>
+                  <p className="text-slate-600 mt-2">Slide across all 4 destinations to browse partner universities, colleges, and eligibility.</p>
+                </div>
+
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => scrollDestinationSlider('prev')}
+                    aria-label="Previous destination"
+                    className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 shadow-sm transition"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollDestinationSlider('next')}
+                    aria-label="Next destination"
+                    className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 shadow-sm transition"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
-              <div className="grid md:grid-cols-3 gap-6">
-                {[
-                  { country: 'Canada', tag: 'DLI Transfer & Study Extension', points: ['35+ Canadian Colleges & Universities', 'Post-Grad Diplomas, MBA & Master’s', 'PAL & Study Permit Extension Support'] },
-                  { country: 'USA', tag: 'SEVIS I-20 Transfer & STEM', points: ['35+ US Universities & Colleges', 'STEM Master’s & MBA Programs', 'Smooth DSO SEVIS Record Release'] },
-                  { country: 'Australia', tag: 'CoE Transfer & Subclass 500', points: ['30+ Australian Universities & Colleges', 'AQF Level Progression & Master’s', 'GS Requirement & Release Guidance'] },
-                  { country: 'UK', tag: 'CAS Transfer & Student Visa Extension', points: ['UK Universities & Colleges', 'Graduate Route & Visa Extension', 'Onshore Course & Institution Switch'] },
-                ].map((item) => (
-                  <div key={item.country} className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
+
+              <div
+                ref={destinationSliderRef}
+                className="flex gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-3"
+                style={{ scrollbarWidth: 'none' }}
+              >
+                {DESTINATION_SLIDES.map((item, idx) => (
+                  <div
+                    key={item.country}
+                    onClick={() => setActiveDestinationIndex(idx)}
+                    className="snap-start shrink-0 w-full md:w-[calc(33.333%-1rem)] bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between"
+                  >
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
                         {item.tag}
                       </span>
                       <h3 className="text-2xl font-bold mt-4 text-slate-900">{item.country}</h3>
                       <ul className="mt-4 space-y-2.5">
-                        {item.points.map((pt, idx) => (
-                          <li key={idx} className="text-sm text-slate-600 flex items-center gap-2">
+                        {item.points.map((pt, pIdx) => (
+                          <li key={pIdx} className="text-sm text-slate-600 flex items-center gap-2">
                             <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" /> {pt}
                           </li>
                         ))}
                       </ul>
                     </div>
                     <button
-                      onClick={() => {
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setCountryFilter(item.country);
                         navigate('universities');
                       }}
@@ -975,6 +1068,20 @@ export default function App() {
                       View {item.country} Programs <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-center gap-2 mt-5">
+                {DESTINATION_SLIDES.map((slide, idx) => (
+                  <button
+                    key={slide.country}
+                    type="button"
+                    onClick={() => scrollDestinationSlider(idx)}
+                    aria-label={`Slide to ${slide.country}`}
+                    className={`h-2.5 rounded-full transition-all ${
+                      activeDestinationIndex === idx ? 'w-8 bg-blue-700' : 'w-2.5 bg-slate-300 hover:bg-slate-400'
+                    }`}
+                  />
                 ))}
               </div>
             </section>
