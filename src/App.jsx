@@ -34,12 +34,15 @@ import {
   LayoutDashboard,
   UserPlus,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 
 const WHATSAPP_NUMBER = '14313036515';
 const WHATSAPP_DEFAULT_TEXT = 'Hi! I would like help with onshore study transfer / extension.';
 
 const EMPLOYEE_PORTAL_SLUG = 'employee-0066';
+const ADMIN_PORTAL_SLUG = 'admin';
+
 const EMPLOYEES_STORAGE_KEY = 'onshore_employees_v1';
 const ASSIGNMENTS_STORAGE_KEY = 'onshore_app_assignments_v1';
 const EMP_SESSION_KEY = 'onshore_logged_in_employee_v1';
@@ -289,14 +292,16 @@ function safeWriteJson(key, value) {
   } catch (_) {}
 }
 
-function checkIsEmployeePortalPath() {
-  if (typeof window === 'undefined') return false;
-  const path = (window.location.pathname || '').replace(/\/+$/, '');
-  return path.endsWith(`/${EMPLOYEE_PORTAL_SLUG}`);
+function detectPortalModeFromUrl() {
+  if (typeof window === 'undefined') return 'public';
+  const path = (window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
+  if (path.endsWith(`/${EMPLOYEE_PORTAL_SLUG}`)) return 'employee';
+  if (path.endsWith(`/${ADMIN_PORTAL_SLUG}`) || path.endsWith('/admin-portal')) return 'admin';
+  return 'public';
 }
 
 export default function App() {
-  const [isEmployeeRoute, setIsEmployeeRoute] = useState(() => checkIsEmployeePortalPath());
+  const [portalMode, setPortalMode] = useState(() => detectPortalModeFromUrl());
   const [activePage, setActivePage] = useState('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -306,30 +311,26 @@ export default function App() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Sync browser path changes (e.g., /employee-0066)
+  // Sync browser URL changes (/employee-0066, /admin, /)
   useEffect(() => {
     const onPopState = () => {
-      setIsEmployeeRoute(checkIsEmployeePortalPath());
+      setPortalMode(detectPortalModeFromUrl());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const openEmployeePortalUrl = () => {
+  const navigate = (page) => {
+    setPortalMode('public');
     try {
-      window.history.pushState({}, '', `/${EMPLOYEE_PORTAL_SLUG}`);
+      const currentPath = (window.location.pathname || '').replace(/\/+$/, '');
+      if (currentPath !== '' && currentPath !== '/') {
+        window.history.pushState({}, '', '/');
+      }
     } catch (_) {}
-    setIsEmployeeRoute(true);
+    setActivePage(page);
+    setSelectedBlog(null);
     setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const exitEmployeePortalToHome = () => {
-    try {
-      window.history.pushState({}, '', '/');
-    } catch (_) {}
-    setIsEmployeeRoute(false);
-    setActivePage('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -485,10 +486,16 @@ export default function App() {
   const fetchApplications = () => {
     setLoadingApps(true);
     setTimeout(() => {
-      const latest = safeReadJson('onshore_applications_v1', INITIAL_APPLICATIONS);
-      setApplications(latest);
+      const latestApps = safeReadJson('onshore_applications_v1', INITIAL_APPLICATIONS);
+      const latestEmpNotes = safeReadJson(EMP_ADMIN_NOTES_KEY, []);
+      const latestStudentNotes = safeReadJson('onshore_student_notes_v1', []);
+      const latestAssignments = safeReadJson(ASSIGNMENTS_STORAGE_KEY, {});
+      setApplications(latestApps);
+      setEmpAdminNotes(latestEmpNotes);
+      setStudentNotes(latestStudentNotes);
+      setAppAssignments(latestAssignments);
       setLoadingApps(false);
-      showToast('Refreshed', 'Latest application records loaded.');
+      showToast('Refreshed', 'Latest applications and messages loaded.');
     }, 200);
   };
 
@@ -777,7 +784,6 @@ export default function App() {
     );
   };
 
-  // appAssignments: { [appId]: empId }
   const [appAssignments, setAppAssignments] = useState(() =>
     safeReadJson(ASSIGNMENTS_STORAGE_KEY, {
       'APP-1001': 'EMP-0066',
@@ -817,6 +823,7 @@ export default function App() {
   const [adminEmpChatTarget, setAdminEmpChatTarget] = useState(null);
   const [adminEmpInstructionText, setAdminEmpInstructionText] = useState('');
   const [empReplyToAdminText, setEmpReplyToAdminText] = useState('');
+  const [empBellPopupOpen, setEmpBellPopupOpen] = useState(false);
 
   const handleOpenAdminEmployeeChat = (emp) => {
     setAdminEmpChatTarget(emp);
@@ -846,6 +853,30 @@ export default function App() {
     showToast('Instruction Sent', `Note sent to ${adminEmpChatTarget.name}`);
   };
 
+  const handleOpenEmpBellPopup = () => {
+    setEmpBellPopupOpen(true);
+    if (!loggedInEmployee) return;
+    setEmpAdminNotes((prev) =>
+      prev.map((m) =>
+        m.empId === loggedInEmployee.empId && m.sender === 'admin'
+          ? { ...m, empRead: true }
+          : m
+      )
+    );
+  };
+
+  const handleRefreshEmpInstructions = () => {
+    const latestEmpNotes = safeReadJson(EMP_ADMIN_NOTES_KEY, []);
+    setEmpAdminNotes(
+      latestEmpNotes.map((m) =>
+        loggedInEmployee && m.empId === loggedInEmployee.empId && m.sender === 'admin'
+          ? { ...m, empRead: true }
+          : m
+      )
+    );
+    showToast('Refreshed', 'Latest admin instructions loaded.');
+  };
+
   const handleSendEmployeeReplyToAdmin = (e) => {
     e.preventDefault();
     if (!loggedInEmployee || !empReplyToAdminText.trim()) return;
@@ -861,7 +892,7 @@ export default function App() {
     };
     setEmpAdminNotes((prev) => [...prev, msg]);
     setEmpReplyToAdminText('');
-    showToast('Message Sent to Admin', 'Your reply has been sent.');
+    showToast('Reply Sent', 'Your reply has been sent to Admin.');
   };
 
   // ==================== EMPLOYEE PORTAL (/employee-0066) STATE ====================
@@ -883,7 +914,10 @@ export default function App() {
     const idQuery = empLoginForm.identifier.trim().toLowerCase();
     const passQuery = empLoginForm.password;
 
-    const matched = employees.find(
+    const latestEmployees = safeReadJson(EMPLOYEES_STORAGE_KEY, employees);
+    setEmployees(latestEmployees);
+
+    const matched = latestEmployees.find(
       (emp) =>
         emp.active !== false &&
         (emp.empId.toLowerCase() === idQuery || emp.email.toLowerCase() === idQuery) &&
@@ -897,11 +931,6 @@ export default function App() {
 
     setLoggedInEmployee(matched);
     safeWriteJson(EMP_SESSION_KEY, matched);
-    setEmpAdminNotes((prev) =>
-      prev.map((m) =>
-        m.empId === matched.empId && m.sender === 'admin' ? { ...m, empRead: true } : m
-      )
-    );
     showToast('Employee Logged In', `Welcome, ${matched.name} (${matched.empId})`);
   };
 
@@ -1215,30 +1244,17 @@ export default function App() {
     [empAdminNotes]
   );
 
-  const unreadAdminInstructionsForEmp = useMemo(() => {
-    if (!loggedInEmployee) return [];
+  const unreadEmpBellCount = useMemo(() => {
+    if (!loggedInEmployee) return 0;
     return empAdminNotes.filter(
-      (m) => m.empId === loggedInEmployee.empId && m.sender === 'admin'
-    );
+      (m) => m.empId === loggedInEmployee.empId && m.sender === 'admin' && !m.empRead
+    ).length;
   }, [empAdminNotes, loggedInEmployee]);
 
   const empConversationThread = useMemo(() => {
     if (!loggedInEmployee) return [];
     return empAdminNotes.filter((m) => m.empId === loggedInEmployee.empId);
   }, [empAdminNotes, loggedInEmployee]);
-
-  const navigate = (page) => {
-    setIsEmployeeRoute(false);
-    try {
-      if ((window.location.pathname || '').endsWith(`/${EMPLOYEE_PORTAL_SLUG}`)) {
-        window.history.pushState({}, '', '/');
-      }
-    } catch (_) {}
-    setActivePage(page);
-    setSelectedBlog(null);
-    setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
   const whatsappInquiryUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
     `Hi! I need help with my onshore application (${
@@ -1307,6 +1323,90 @@ export default function App() {
         </div>
       )}
 
+      {/* Employee Bell Popup (Admin Instructions + Reply + Refresh) */}
+      {empBellPopupOpen && loggedInEmployee && (
+        <div className="fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bell className="w-5 h-5 text-amber-600" />
+                <div>
+                  <h3 className="font-bold text-base text-slate-900">
+                    Admin Instructions ({empConversationThread.length})
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {loggedInEmployee.name} ({loggedInEmployee.empId})
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleRefreshEmpInstructions}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Refresh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEmpBellPopupOpen(false)}
+                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="space-y-2.5 max-h-72 overflow-y-auto">
+                {empConversationThread.length === 0 ? (
+                  <p className="text-sm text-slate-500 text-center py-6">
+                    No instructions from Admin yet.
+                  </p>
+                ) : (
+                  empConversationThread.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`p-3.5 rounded-2xl border text-xs space-y-1 ${
+                        m.sender === 'admin'
+                          ? 'bg-amber-50/80 border-amber-200 mr-4'
+                          : 'bg-blue-50/70 border-blue-200 ml-4'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-800">{m.senderLabel}</span>
+                        <span className="text-[10px] text-slate-400">{m.createdAt}</span>
+                      </div>
+                      <p className="text-slate-700 leading-relaxed">{m.message}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <form
+                onSubmit={handleSendEmployeeReplyToAdmin}
+                className="flex items-center gap-2 pt-3 border-t border-slate-100"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="Write reply to Admin..."
+                  value={empReplyToAdminText}
+                  onChange={(e) => setEmpReplyToAdminText(e.target.value)}
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" /> Reply
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Admin / Employee <-> Student Notes Modal */}
       {noteModalApp && (
         <div className="fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1364,7 +1464,7 @@ export default function App() {
 
               <form
                 onSubmit={(e) =>
-                  handleSendNoteFromModal(e, isEmployeeRoute ? 'employee' : 'admin')
+                  handleSendNoteFromModal(e, portalMode === 'employee' ? 'employee' : 'admin')
                 }
                 className="space-y-3 pt-3 border-t border-slate-100"
               >
@@ -1607,138 +1707,155 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            className="flex items-center gap-2.5 text-left"
-          >
-            <div className="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-sm">
-              <GraduationCap className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="font-extrabold text-base tracking-tight text-slate-900 block leading-none">
-                Onshore Admissions
-              </span>
-              <span className="text-[11px] text-slate-500 font-medium">
-                USA • Canada • Australia • UK
-              </span>
-            </div>
-          </button>
-
-          <nav className="hidden md:flex items-center gap-1">
-            {[
-              { id: 'home', label: 'Home' },
-              { id: 'universities', label: 'Universities & Colleges' },
-              { id: 'providers', label: 'Partners' },
-              { id: 'blogs', label: 'Guides' },
-              { id: 'careers', label: 'Careers' },
-              { id: 'contact', label: 'Contact' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
-                  !isEmployeeRoute && activePage === item.id
-                    ? 'bg-blue-50 text-blue-700'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-
-          <div className="hidden md:flex items-center gap-2">
+      {/* ==================== TOP NAVIGATION BAR (SEPARATED BY PORTAL) ==================== */}
+      {portalMode === 'public' && (
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
             <button
               type="button"
-              onClick={openEmployeePortalUrl}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
-                isEmployeeRoute
-                  ? 'bg-indigo-700 text-white border-indigo-700'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
+              onClick={() => navigate('home')}
+              className="flex items-center gap-2.5 text-left"
             >
-              Employee Portal
+              <div className="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center shadow-sm">
+                <GraduationCap className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="font-extrabold text-base tracking-tight text-slate-900 block leading-none">
+                  Onshore Admissions
+                </span>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  USA • Canada • Australia • UK
+                </span>
+              </div>
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('student-portal')}
-              className="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition"
-            >
-              {currentUser ? 'Student Dashboard' : 'Student Portal'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('admin-portal')}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
-            >
-              Admin
-            </button>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle Menu"
-            className="md:hidden p-2 rounded-xl border border-slate-200 text-slate-700"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
+            <nav className="hidden md:flex items-center gap-1">
+              {[
+                { id: 'home', label: 'Home' },
+                { id: 'universities', label: 'Universities & Colleges' },
+                { id: 'providers', label: 'Partners' },
+                { id: 'blogs', label: 'Guides' },
+                { id: 'careers', label: 'Careers' },
+                { id: 'contact', label: 'Contact' },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate(item.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                    activePage === item.id
+                      ? 'bg-blue-50 text-blue-700'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
 
-        {mobileMenuOpen && (
-          <div className="md:hidden bg-white border-b border-slate-200 px-4 py-3 space-y-1.5">
-            {[
-              { id: 'home', label: 'Home' },
-              { id: 'universities', label: 'Universities & Colleges' },
-              { id: 'providers', label: 'Partners' },
-              { id: 'blogs', label: 'Guides' },
-              { id: 'careers', label: 'Careers' },
-              { id: 'contact', label: 'Contact' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => navigate(item.id)}
-                className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                {item.label}
-              </button>
-            ))}
-            <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={openEmployeePortalUrl}
-                className="w-full py-2.5 rounded-xl bg-indigo-50 text-indigo-800 text-xs font-bold"
-              >
-                Employee Portal (/{EMPLOYEE_PORTAL_SLUG})
-              </button>
+            {/* ONLY Student Portal button shown on Main Website */}
+            <div className="hidden md:flex items-center">
               <button
                 type="button"
                 onClick={() => navigate('student-portal')}
-                className="w-full py-2.5 rounded-xl bg-blue-700 text-white text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition shadow-sm"
               >
-                Student Portal
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('admin-portal')}
-                className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold"
-              >
-                Admin Portal
+                {currentUser ? 'Student Dashboard' : 'Student Portal'}
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Toggle Menu"
+              className="md:hidden p-2 rounded-xl border border-slate-200 text-slate-700"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
-        )}
-      </header>
+
+          {mobileMenuOpen && (
+            <div className="md:hidden bg-white border-b border-slate-200 px-4 py-3 space-y-1.5">
+              {[
+                { id: 'home', label: 'Home' },
+                { id: 'universities', label: 'Universities & Colleges' },
+                { id: 'providers', label: 'Partners' },
+                { id: 'blogs', label: 'Guides' },
+                { id: 'careers', label: 'Careers' },
+                { id: 'contact', label: 'Contact' },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate(item.id)}
+                  className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  {item.label}
+                </button>
+              ))}
+              <div className="pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => navigate('student-portal')}
+                  className="w-full py-2.5 rounded-xl bg-blue-700 text-white text-xs font-bold"
+                >
+                  {currentUser ? 'Student Dashboard' : 'Student Portal'}
+                </button>
+              </div>
+            </div>
+          )}
+        </header>
+      )}
+
+      {portalMode === 'employee' && (
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-indigo-700 text-white flex items-center justify-center shadow-sm">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="font-extrabold text-base tracking-tight text-slate-900 block leading-none">
+                  Onshore Admissions — Employee Portal
+                </span>
+                <span className="text-[11px] text-indigo-700 font-mono font-semibold">
+                  /{EMPLOYEE_PORTAL_SLUG}
+                </span>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-200">
+              Staff Access Only
+            </span>
+          </div>
+        </header>
+      )}
+
+      {portalMode === 'admin' && (
+        <header className="sticky top-0 z-40 bg-slate-950 text-white border-b border-slate-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+                <Lock className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="font-extrabold text-base tracking-tight text-white block leading-none">
+                  Onshore Admissions — Admin Portal
+                </span>
+                <span className="text-[11px] text-slate-400 font-medium">
+                  Management Control Panel
+                </span>
+              </div>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-white/10 text-amber-300 text-xs font-bold">
+              Admin Only
+            </span>
+          </div>
+        </header>
+      )}
 
       <main className="flex-1">
         {/* ==================== EMPLOYEE PORTAL (/employee-0066) ==================== */}
-        {isEmployeeRoute && (
+        {portalMode === 'employee' && (
           <section className="max-w-7xl mx-auto px-4 py-10">
             {!loggedInEmployee ? (
               <div className="max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-200 shadow-lg space-y-5">
@@ -1801,18 +1918,10 @@ export default function App() {
                     Sign In to Employee Dashboard
                   </button>
                 </form>
-
-                <button
-                  type="button"
-                  onClick={exitEmployeePortalToHome}
-                  className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
-                >
-                  ← Back to Website Home
-                </button>
               </div>
             ) : (
               <div className="space-y-6">
-                {/* Employee Header */}
+                {/* Employee Header with Bell Icon Popup & Refresh */}
                 <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white p-6 rounded-2xl">
                   <div>
                     <div className="flex items-center gap-2">
@@ -1827,18 +1936,33 @@ export default function App() {
                       Welcome, {loggedInEmployee.name}
                     </h1>
                     <p className="text-xs text-slate-300 mt-0.5">
-                      Assigned Students Portal • /{EMPLOYEE_PORTAL_SLUG}
+                      Assigned Students Dashboard
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleOpenEmpBellPopup}
+                      className="relative px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center gap-2 transition"
+                    >
+                      <Bell className="w-4 h-4 text-amber-300" />
+                      <span>Admin Instructions</span>
+                      {unreadEmpBellCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-bold">
+                          {unreadEmpBellCount}
+                        </span>
+                      )}
+                    </button>
+
                     <button
                       type="button"
                       onClick={fetchApplications}
-                      className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold"
+                      className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5"
                     >
-                      Refresh
+                      <RefreshCw className="w-3.5 h-3.5" /> Refresh
                     </button>
+
                     <button
                       type="button"
                       onClick={handleEmployeeLogout}
@@ -2147,63 +2271,916 @@ export default function App() {
                     )}
                   </div>
                 )}
+              </div>
+            )}
+          </section>
+        )}
 
-                {/* Admin Instructions & Employee Message Box */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-bold text-base text-slate-900">
-                        Admin Instructions &amp; Messages ({empConversationThread.length})
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        View instructions from Admin and send updates back.
-                      </p>
-                    </div>
-                    {unreadAdminInstructionsForEmp.length > 0 && (
-                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
-                        {unreadAdminInstructionsForEmp.length} Admin Notes
-                      </span>
-                    )}
+        {/* ==================== ADMIN PORTAL (/admin) ==================== */}
+        {portalMode === 'admin' && (
+          <section className="max-w-7xl mx-auto px-4 py-10">
+            {!isAdminUnlocked ? (
+              <div className="max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-200 shadow-lg">
+                <div className="text-center mb-6">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center mx-auto mb-3">
+                    <Lock className="w-6 h-6" />
                   </div>
+                  <h1 className="text-2xl font-bold text-slate-900">Admin Panel Access</h1>
+                </div>
+                <form onSubmit={handleAdminUnlock} className="space-y-4">
+                  <input
+                    type="password"
+                    required
+                    placeholder="Enter Admin Passcode"
+                    value={adminPasswordInput}
+                    onChange={(e) => setAdminPasswordInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm"
+                  >
+                    Unlock Admin Dashboard
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white p-6 rounded-2xl">
+                  <div>
+                    <h1 className="text-2xl font-bold">
+                      Onshore Admissions — Admin Dashboard
+                    </h1>
+                    <p className="text-sm text-slate-300 mt-1">
+                      Employee Portal Link:{' '}
+                      <span className="font-mono text-amber-300">
+                        {typeof window !== 'undefined'
+                          ? `${window.location.origin}/${EMPLOYEE_PORTAL_SLUG}`
+                          : `/${EMPLOYEE_PORTAL_SLUG}`}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={fetchApplications}
+                      className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-4 h-4" /> Refresh Data
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAdminUnlocked(false);
+                        try {
+                          localStorage.removeItem(ADMIN_SESSION_KEY);
+                        } catch (_) {}
+                      }}
+                      className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-sm font-semibold"
+                    >
+                      Lock Admin
+                    </button>
+                  </div>
+                </div>
 
-                  <div className="space-y-2 max-h-52 overflow-y-auto">
-                    {empConversationThread.length === 0 ? (
-                      <p className="text-xs text-slate-500">No messages with Admin yet.</p>
-                    ) : (
-                      empConversationThread.map((m) => (
-                        <div
-                          key={m.id}
-                          className={`p-3 rounded-xl border text-xs space-y-1 ${
-                            m.sender === 'admin'
-                              ? 'bg-amber-50/80 border-amber-200'
-                              : 'bg-blue-50/70 border-blue-200'
+                <div className="grid lg:grid-cols-12 gap-6 items-start">
+                  {/* Left Sidebar Navigation */}
+                  <aside className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-3 space-y-1.5 shadow-sm">
+                    <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Admin Menu
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => setAdminSidebarSection('overview')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'overview'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <LayoutDashboard className="w-4 h-4" />
+                        Overview (Numbers)
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setAdminSidebarSection('applications')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'applications'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Users className="w-4 h-4" />
+                        Student Applications
+                      </span>
+                      <span className="flex items-center gap-1">
+                        {unreadAdminRepliesTotal > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px]">
+                            {unreadAdminRepliesTotal}
+                          </span>
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] ${
+                            adminSidebarSection === 'applications'
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-700'
                           }`}
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-800">{m.senderLabel}</span>
-                            <span className="text-[10px] text-slate-400">{m.createdAt}</span>
-                          </div>
-                          <p className="text-slate-700">{m.message}</p>
+                          {totalApplicationsCount}
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setAdminSidebarSection('team')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'team'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <UserPlus className="w-4 h-4" />
+                        Team ({employees.length})
+                      </span>
+                      {unreadEmpRepliesForAdmin > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px]">
+                          {unreadEmpRepliesForAdmin} reply
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setAdminSidebarSection('institutions')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'institutions'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Building2 className="w-4 h-4" />
+                        Bulk Upload Institutions
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setAdminSidebarSection('guides')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'guides'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Plus className="w-4 h-4" />
+                        Publish Guide
+                      </span>
+                    </button>
+                  </aside>
+
+                  {/* Right Content Pane */}
+                  <div className="lg:col-span-9 space-y-6">
+                    {/* SECTION 1: OVERVIEW */}
+                    {adminSidebarSection === 'overview' && (
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminStatusTab('All');
+                              setAdminSidebarSection('applications');
+                            }}
+                            className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-slate-400 text-left shadow-sm transition"
+                          >
+                            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                              Total Applications
+                            </p>
+                            <p className="text-4xl font-extrabold text-slate-900 mt-2">
+                              {totalApplicationsCount}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminStatusTab('Conditional');
+                              setAdminSidebarSection('applications');
+                            }}
+                            className="p-6 rounded-2xl bg-white border border-amber-200 hover:bg-amber-50/40 text-left shadow-sm transition"
+                          >
+                            <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                              Conditional Offer
+                            </p>
+                            <p className="text-4xl font-extrabold text-amber-700 mt-2">
+                              {conditionalOffersCount}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminStatusTab('Unconditional');
+                              setAdminSidebarSection('applications');
+                            }}
+                            className="p-6 rounded-2xl bg-white border border-emerald-200 hover:bg-emerald-50/40 text-left shadow-sm transition"
+                          >
+                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                              Unconditional Offer
+                            </p>
+                            <p className="text-4xl font-extrabold text-emerald-700 mt-2">
+                              {unconditionalOffersCount}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminStatusTab('Rejected');
+                              setAdminSidebarSection('applications');
+                            }}
+                            className="p-6 rounded-2xl bg-white border border-red-200 hover:bg-red-50/40 text-left shadow-sm transition"
+                          >
+                            <p className="text-xs font-bold uppercase tracking-wider text-red-600">
+                              Total Rejected
+                            </p>
+                            <p className="text-4xl font-extrabold text-red-600 mt-2">
+                              {rejectedApplicationsCount}
+                            </p>
+                          </button>
                         </div>
-                      ))
+
+                        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">
+                            Applications by Country
+                          </h2>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                            {['Canada', 'USA', 'Australia', 'UK'].map((country) => (
+                              <button
+                                key={country}
+                                type="button"
+                                onClick={() => {
+                                  setAdminCountryTab(country);
+                                  setAdminStatusTab('All');
+                                  setAdminSidebarSection('applications');
+                                }}
+                                className="p-4 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-left transition"
+                              >
+                                <p className="text-xs font-bold text-blue-700">{country}</p>
+                                <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                                  {adminCountryCounts[country]}
+                                </p>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* SECTION 2: STUDENT APPLICATIONS TABLE + ASSIGN TO EMPLOYEE */}
+                    {adminSidebarSection === 'applications' && (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {['All', 'Conditional', 'Unconditional', 'Rejected'].map((stTab) => (
+                            <button
+                              key={stTab}
+                              type="button"
+                              onClick={() => setAdminStatusTab(stTab)}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                                adminStatusTab === stTab
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                              }`}
+                            >
+                              {stTab === 'All' ? 'All Statuses' : stTab}
+                            </button>
+                          ))}
+
+                          <span className="text-slate-300 mx-1">|</span>
+
+                          {['All', 'Canada', 'USA', 'Australia', 'UK'].map((country) => (
+                            <button
+                              key={country}
+                              type="button"
+                              onClick={() => setAdminCountryTab(country)}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border ${
+                                adminCountryTab === country
+                                  ? 'bg-blue-700 text-white border-blue-700'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span>{country === 'All' ? 'All Countries' : country}</span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                                  adminCountryTab === country
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {adminCountryCounts[country]}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                          <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                              <h2 className="font-bold text-lg text-slate-900">
+                                {adminStatusTab === 'All' ? 'All' : adminStatusTab}{' '}
+                                {adminCountryTab === 'All'
+                                  ? 'Student Applications'
+                                  : `${adminCountryTab} Applications`}{' '}
+                                ({filteredAdminApplications.length})
+                              </h2>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Assign applications to Team members, update status, or send notes to
+                                students.
+                              </p>
+                            </div>
+                            <div className="relative w-full sm:w-72">
+                              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+                              <input
+                                type="text"
+                                placeholder="Search ID, student, university..."
+                                value={adminSearchQuery}
+                                onChange={(e) => setAdminSearchQuery(e.target.value)}
+                                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          {filteredAdminApplications.length === 0 ? (
+                            <div className="p-8 text-center text-sm text-slate-500">
+                              No matching applications found.
+                            </div>
+                          ) : (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse">
+                                <thead>
+                                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
+                                    <th className="py-3.5 px-4">Ref ID</th>
+                                    <th className="py-3.5 px-4">Student</th>
+                                    <th className="py-3.5 px-4">Country</th>
+                                    <th className="py-3.5 px-4">Target Institution</th>
+                                    <th className="py-3.5 px-4">Assign Employee</th>
+                                    <th className="py-3.5 px-4">Update Status</th>
+                                    <th className="py-3.5 px-4">Notes &amp; Docs</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-sm">
+                                  {filteredAdminApplications.map((app) => {
+                                    const threadForApp = studentNotes.filter(
+                                      (n) => n.appId === app.id
+                                    );
+                                    const unreadReplyCount = threadForApp.filter(
+                                      (n) => n.sender === 'student' && !n.adminRead
+                                    ).length;
+                                    const assignedEmpId = appAssignments[app.id] || '';
+                                    return (
+                                      <tr key={app.id}>
+                                        <td className="py-4 px-4 font-mono font-bold text-blue-700">
+                                          {app.id}
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <p className="font-semibold">{app.student_name}</p>
+                                          <p className="text-xs text-slate-500">
+                                            {app.student_email}
+                                          </p>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+                                            {app.current_country || 'N/A'}
+                                          </span>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <p className="font-semibold">
+                                            {app.target_university}
+                                          </p>
+                                          <p className="text-xs text-slate-500">{app.course}</p>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <select
+                                            value={assignedEmpId}
+                                            onChange={(e) =>
+                                              handleAssignApplicationToEmployee(
+                                                app.id,
+                                                e.target.value
+                                              )
+                                            }
+                                            className={`px-2.5 py-2 rounded-xl border text-xs font-semibold ${
+                                              assignedEmpId
+                                                ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                                : 'bg-white text-slate-600 border-slate-300'
+                                            }`}
+                                          >
+                                            <option value="">-- Unassigned --</option>
+                                            {employees.map((emp) => (
+                                              <option key={emp.empId} value={emp.empId}>
+                                                {emp.name} ({emp.empId})
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <select
+                                            value={app.status}
+                                            onChange={(e) =>
+                                              updateApplicationStatus(app.id, e.target.value)
+                                            }
+                                            className={`px-3 py-2 rounded-xl border text-xs font-semibold ${
+                                              app.status === 'Rejected'
+                                                ? 'bg-red-50 text-red-700 border-red-300'
+                                                : 'bg-white text-slate-900 border-slate-300'
+                                            }`}
+                                          >
+                                            {STATUS_STEPS.map((st) => (
+                                              <option
+                                                key={st}
+                                                value={st}
+                                                className={
+                                                  st === 'Rejected'
+                                                    ? 'text-red-700 font-semibold bg-red-50'
+                                                    : 'text-slate-900 bg-white'
+                                                }
+                                              >
+                                                {st}
+                                              </option>
+                                            ))}
+                                          </select>
+                                          {(app.status === 'Conditional Offer Issued' ||
+                                            app.status ===
+                                              'Unconditional Offer Letter Ready') && (
+                                            <div className="mt-2 space-y-1">
+                                              <label className="block text-[11px] font-semibold text-emerald-700">
+                                                Upload Offer Letter
+                                              </label>
+                                              <input
+                                                type="file"
+                                                accept=".pdf,.png,.jpg,.jpeg"
+                                                onChange={(e) =>
+                                                  handleUploadOfferLetter(
+                                                    app.id,
+                                                    e.target.files?.[0]
+                                                  )
+                                                }
+                                                className="block w-full text-[11px] text-slate-600"
+                                              />
+                                              {offerLetters?.[app.id]?.fileName && (
+                                                <p className="text-[11px] text-emerald-800 truncate">
+                                                  Uploaded: {offerLetters[app.id].fileName}
+                                                </p>
+                                              )}
+                                            </div>
+                                          )}
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleOpenAdminNoteModal(app)}
+                                              className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold text-xs flex items-center gap-1"
+                                            >
+                                              <MessageSquarePlus className="w-3.5 h-3.5" />
+                                              Notes ({threadForApp.length})
+                                              {unreadReplyCount > 0 && (
+                                                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px]">
+                                                  New
+                                                </span>
+                                              )}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                setOpenDocStudentEmail(
+                                                  openDocStudentEmail === app.student_email
+                                                    ? null
+                                                    : app.student_email
+                                                )
+                                              }
+                                              className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs"
+                                            >
+                                              Docs
+                                            </button>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+
+                        {openDocStudentEmail && (
+                          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="font-bold text-base text-slate-900">
+                                Student Documents: {openDocStudentEmail}
+                              </h3>
+                              <button
+                                type="button"
+                                onClick={() => setOpenDocStudentEmail(null)}
+                                className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                              >
+                                Close
+                              </button>
+                            </div>
+                            {!studentDocs[openDocStudentEmail] ||
+                            Object.keys(studentDocs[openDocStudentEmail]).length === 0 ? (
+                              <p className="text-sm text-slate-500">
+                                This student has not uploaded any documents yet.
+                              </p>
+                            ) : (
+                              <div className="space-y-2">
+                                {STUDENT_DOC_SLOTS.map((slot) => {
+                                  const item = studentDocs[openDocStudentEmail]?.[slot.id];
+                                  return (
+                                    <div
+                                      key={slot.id}
+                                      className="flex flex-wrap items-center justify-between gap-2 text-sm py-2 px-3 rounded-xl border border-slate-100 bg-slate-50/50"
+                                    >
+                                      <div>
+                                        <span className="font-medium text-slate-800">
+                                          {slot.label}
+                                        </span>
+                                        <span className="text-xs text-slate-500 ml-1">
+                                          ({slot.required ? 'Mandatory' : 'Optional'})
+                                        </span>
+                                        <span className="text-slate-600 ml-2">
+                                          {item ? item.fileName : 'Pending'}
+                                        </span>
+                                      </div>
+                                      {item?.dataUrl && (
+                                        <a
+                                          href={item.dataUrl}
+                                          download={item.fileName || `${slot.id}.pdf`}
+                                          className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                                        >
+                                          Download
+                                        </a>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* SECTION 3: TEAM MANAGEMENT */}
+                    {adminSidebarSection === 'team' && (
+                      <div className="space-y-6">
+                        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                          <div>
+                            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                              <UserPlus className="w-5 h-5 text-blue-700" /> Create New Employee
+                              Login
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Employees log in at{' '}
+                              <span className="font-mono font-semibold text-blue-700">
+                                /{EMPLOYEE_PORTAL_SLUG}
+                              </span>{' '}
+                              using their Employee ID (or email) and Password.
+                            </p>
+                          </div>
+
+                          <form
+                            onSubmit={handleCreateEmployee}
+                            className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"
+                          >
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Employee Name *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                placeholder="e.g. Amanpreet Kaur"
+                                value={newEmpForm.name}
+                                onChange={(e) =>
+                                  setNewEmpForm({ ...newEmpForm, name: e.target.value })
+                                }
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Employee ID *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                placeholder="e.g. EMP-1001"
+                                value={newEmpForm.empId}
+                                onChange={(e) =>
+                                  setNewEmpForm({ ...newEmpForm, empId: e.target.value })
+                                }
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Contact Number *
+                              </label>
+                              <input
+                                type="tel"
+                                required
+                                placeholder="+91 98765 43210"
+                                value={newEmpForm.phone}
+                                onChange={(e) =>
+                                  setNewEmpForm({ ...newEmpForm, phone: e.target.value })
+                                }
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Email Address *
+                              </label>
+                              <input
+                                type="email"
+                                required
+                                placeholder="employee@onshoreadmissions.com"
+                                value={newEmpForm.email}
+                                onChange={(e) =>
+                                  setNewEmpForm({ ...newEmpForm, email: e.target.value })
+                                }
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Employee Country *
+                              </label>
+                              <select
+                                value={newEmpForm.country}
+                                onChange={(e) =>
+                                  setNewEmpForm({ ...newEmpForm, country: e.target.value })
+                                }
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                              >
+                                <option value="Canada">Canada</option>
+                                <option value="USA">USA</option>
+                                <option value="Australia">Australia</option>
+                                <option value="UK">UK</option>
+                                <option value="India">India</option>
+                                <option value="All Countries">All Countries</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                New Password *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                minLength={4}
+                                placeholder="Create login password"
+                                value={newEmpForm.password}
+                                onChange={(e) =>
+                                  setNewEmpForm({ ...newEmpForm, password: e.target.value })
+                                }
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+                              />
+                            </div>
+
+                            <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-1">
+                              <button
+                                type="submit"
+                                className="px-6 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold flex items-center gap-2"
+                              >
+                                <UserPlus className="w-4 h-4" /> Generate Employee Login
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+
+                        {/* Total Employees List */}
+                        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                          <div className="p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h2 className="font-bold text-lg text-slate-900">
+                                Total Team Employees ({employees.length})
+                              </h2>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Track active, accepted, and rejected applications per employee and
+                                send direct instructions.
+                              </p>
+                            </div>
+                          </div>
+
+                          {employees.length === 0 ? (
+                            <div className="p-8 text-center text-sm text-slate-500">
+                              No employees created yet. Use the form above to generate your first
+                              employee login.
+                            </div>
+                          ) : (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse">
+                                <thead>
+                                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
+                                    <th className="py-3.5 px-4">Employee</th>
+                                    <th className="py-3.5 px-4">Contact &amp; Country</th>
+                                    <th className="py-3.5 px-4">Password</th>
+                                    <th className="py-3.5 px-4">Active</th>
+                                    <th className="py-3.5 px-4">Accepted</th>
+                                    <th className="py-3.5 px-4">Rejected</th>
+                                    <th className="py-3.5 px-4">Actions</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-sm">
+                                  {employees.map((emp) => {
+                                    const empApps = applications.filter(
+                                      (a) => appAssignments[a.id] === emp.empId
+                                    );
+                                    const acceptedCount = empApps.filter(
+                                      (a) =>
+                                        a.status === 'Conditional Offer Issued' ||
+                                        a.status === 'Unconditional Offer Letter Ready'
+                                    ).length;
+                                    const rejectedCount = empApps.filter(
+                                      (a) => a.status === 'Rejected'
+                                    ).length;
+                                    const activeCount =
+                                      empApps.length - acceptedCount - rejectedCount;
+
+                                    const unreadReply = empAdminNotes.filter(
+                                      (m) =>
+                                        m.empId === emp.empId &&
+                                        m.sender === 'employee' &&
+                                        !m.adminRead
+                                    ).length;
+
+                                    return (
+                                      <tr key={emp.empId}>
+                                        <td className="py-4 px-4">
+                                          <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                                            {emp.empId}
+                                          </span>
+                                          <p className="font-semibold text-slate-900 mt-1">
+                                            {emp.name}
+                                          </p>
+                                        </td>
+                                        <td className="py-4 px-4 text-xs">
+                                          <p className="text-slate-800">{emp.email}</p>
+                                          <p className="text-slate-500">
+                                            {emp.phone} • <strong>{emp.country}</strong>
+                                          </p>
+                                        </td>
+                                        <td className="py-4 px-4 font-mono text-xs text-slate-700">
+                                          {emp.password}
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700">
+                                            {activeCount}
+                                          </span>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
+                                            {acceptedCount}
+                                          </span>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700">
+                                            {rejectedCount}
+                                          </span>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleOpenAdminEmployeeChat(emp)}
+                                              className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold flex items-center gap-1"
+                                            >
+                                              <MessageSquarePlus className="w-3.5 h-3.5" />
+                                              Add Note
+                                              {unreadReply > 0 && (
+                                                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px]">
+                                                  New
+                                                </span>
+                                              )}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleToggleEmployeeStatus(emp.empId)}
+                                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold ${
+                                                emp.active === false
+                                                  ? 'bg-emerald-50 text-emerald-700'
+                                                  : 'bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-700'
+                                              }`}
+                                            >
+                                              {emp.active === false ? 'Enable' : 'Disable'}
+                                            </button>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* SECTION 4: BULK UPLOAD INSTITUTIONS */}
+                    {adminSidebarSection === 'institutions' && (
+                      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                        <h2 className="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
+                          <Building2 className="w-5 h-5 text-blue-700" /> Bulk Upload
+                          Universities / Colleges (JSON)
+                        </h2>
+                        <p className="text-xs text-slate-500 mb-4">
+                          Paste JSON array with name, type (University/College), country, city,
+                          eligibility, and courses.
+                        </p>
+                        <form onSubmit={handleBulkImportInstitutions} className="space-y-3">
+                          <textarea
+                            rows={7}
+                            required
+                            placeholder='[{"name":"New College","type":"College","country":"Canada","city":"Toronto, ON","eligibility":"Min 60%, valid Study Permit","courses":["Cloud Computing","Cybersecurity"]}]'
+                            value={bulkJsonInput}
+                            onChange={(e) => setBulkJsonInput(e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
+                          />
+                          <button
+                            type="submit"
+                            className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold"
+                          >
+                            Import Bulk Institutions
+                          </button>
+                        </form>
+                      </div>
+                    )}
+
+                    {/* SECTION 5: PUBLISH NEW GUIDE */}
+                    {adminSidebarSection === 'guides' && (
+                      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                          <Plus className="w-5 h-5 text-blue-700" /> Publish New Guide
+                        </h2>
+                        <form onSubmit={handlePublishBlog} className="space-y-3">
+                          <input
+                            type="text"
+                            required
+                            placeholder="Article Title"
+                            value={newBlog.title}
+                            onChange={(e) =>
+                              setNewBlog({ ...newBlog, title: e.target.value })
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                          />
+                          <select
+                            value={newBlog.category}
+                            onChange={(e) =>
+                              setNewBlog({ ...newBlog, category: e.target.value })
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                          >
+                            <option value="Canada Onshore">Canada Onshore</option>
+                            <option value="USA Onshore">USA Onshore</option>
+                            <option value="Australia Onshore">Australia Onshore</option>
+                            <option value="UK Onshore">UK Onshore</option>
+                          </select>
+                          <textarea
+                            rows={5}
+                            required
+                            placeholder="Write full guide content..."
+                            value={newBlog.content}
+                            onChange={(e) =>
+                              setNewBlog({ ...newBlog, content: e.target.value })
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                          />
+                          <button
+                            type="submit"
+                            className="px-5 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold"
+                          >
+                            Publish Article
+                          </button>
+                        </form>
+                      </div>
                     )}
                   </div>
-
-                  <form onSubmit={handleSendEmployeeReplyToAdmin} className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Write a message or update to Admin..."
-                      value={empReplyToAdminText}
-                      onChange={(e) => setEmpReplyToAdminText(e.target.value)}
-                      className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
-                    />
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5"
-                    >
-                      <Send className="w-3.5 h-3.5" /> Send Message
-                    </button>
-                  </form>
                 </div>
               </div>
             )}
@@ -2211,7 +3188,7 @@ export default function App() {
         )}
 
         {/* ==================== HOME PAGE ==================== */}
-        {!isEmployeeRoute && activePage === 'home' && (
+        {portalMode === 'public' && activePage === 'home' && (
           <div>
             <section className="bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 text-white py-20 px-4">
               <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-center">
@@ -2418,7 +3395,7 @@ export default function App() {
         )}
 
         {/* ==================== UNIVERSITIES & COURSES ==================== */}
-        {!isEmployeeRoute && activePage === 'universities' && (
+        {portalMode === 'public' && activePage === 'universities' && (
           <section className="max-w-7xl mx-auto px-4 py-12">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
               <div>
@@ -2648,7 +3625,7 @@ export default function App() {
         )}
 
         {/* ==================== STUDENT PORTAL ==================== */}
-        {!isEmployeeRoute && activePage === 'student-portal' && (
+        {portalMode === 'public' && activePage === 'student-portal' && (
           <section className="max-w-7xl mx-auto px-4 py-12">
             {!currentUser ? (
               <div className="max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-200 shadow-lg space-y-5">
@@ -3589,927 +4566,8 @@ export default function App() {
           </section>
         )}
 
-        {/* ==================== ADMIN PORTAL ==================== */}
-        {!isEmployeeRoute && activePage === 'admin-portal' && (
-          <section className="max-w-7xl mx-auto px-4 py-10">
-            {!isAdminUnlocked ? (
-              <div className="max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-200 shadow-lg">
-                <div className="text-center mb-6">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center mx-auto mb-3">
-                    <Lock className="w-6 h-6" />
-                  </div>
-                  <h1 className="text-2xl font-bold text-slate-900">Admin Panel Access</h1>
-                  <p className="text-xs text-slate-500 mt-1">Default passcode: ONSHORE2026</p>
-                </div>
-                <form onSubmit={handleAdminUnlock} className="space-y-4">
-                  <input
-                    type="password"
-                    required
-                    placeholder="Enter Admin Passcode"
-                    value={adminPasswordInput}
-                    onChange={(e) => setAdminPasswordInput(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm"
-                  >
-                    Unlock Admin Dashboard
-                  </button>
-                </form>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white p-6 rounded-2xl">
-                  <div>
-                    <h1 className="text-2xl font-bold">
-                      Onshore Admissions — Admin Dashboard
-                    </h1>
-                    <p className="text-sm text-slate-300 mt-1">
-                      Employee Portal URL:{' '}
-                      <span className="font-mono text-amber-300">
-                        {typeof window !== 'undefined'
-                          ? `${window.location.origin}/${EMPLOYEE_PORTAL_SLUG}`
-                          : `/${EMPLOYEE_PORTAL_SLUG}`}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={openEmployeePortalUrl}
-                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-semibold"
-                    >
-                      Open Employee Portal
-                    </button>
-                    <button
-                      type="button"
-                      onClick={fetchApplications}
-                      className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold"
-                    >
-                      Refresh Data
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsAdminUnlocked(false);
-                        try {
-                          localStorage.removeItem(ADMIN_SESSION_KEY);
-                        } catch (_) {}
-                      }}
-                      className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-sm font-semibold"
-                    >
-                      Lock Admin
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Sidebar Navigation */}
-                  <aside className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-3 space-y-1.5 shadow-sm">
-                    <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Admin Menu
-                    </p>
-
-                    <button
-                      type="button"
-                      onClick={() => setAdminSidebarSection('overview')}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
-                        adminSidebarSection === 'overview'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <LayoutDashboard className="w-4 h-4" />
-                        Overview (Numbers)
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setAdminSidebarSection('applications')}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
-                        adminSidebarSection === 'applications'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Users className="w-4 h-4" />
-                        Student Applications
-                      </span>
-                      <span className="flex items-center gap-1">
-                        {unreadAdminRepliesTotal > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px]">
-                            {unreadAdminRepliesTotal}
-                          </span>
-                        )}
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] ${
-                            adminSidebarSection === 'applications'
-                              ? 'bg-white/20 text-white'
-                              : 'bg-slate-100 text-slate-700'
-                          }`}
-                        >
-                          {totalApplicationsCount}
-                        </span>
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setAdminSidebarSection('team')}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
-                        adminSidebarSection === 'team'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <UserPlus className="w-4 h-4" />
-                        Team ({employees.length})
-                      </span>
-                      {unreadEmpRepliesForAdmin > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px]">
-                          {unreadEmpRepliesForAdmin} reply
-                        </span>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setAdminSidebarSection('institutions')}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
-                        adminSidebarSection === 'institutions'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Building2 className="w-4 h-4" />
-                        Bulk Upload Institutions
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setAdminSidebarSection('guides')}
-                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
-                        adminSidebarSection === 'guides'
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Plus className="w-4 h-4" />
-                        Publish Guide
-                      </span>
-                    </button>
-                  </aside>
-
-                  {/* Right Content Pane */}
-                  <div className="lg:col-span-9 space-y-6">
-                    {/* SECTION 1: OVERVIEW */}
-                    {adminSidebarSection === 'overview' && (
-                      <div className="space-y-6">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAdminStatusTab('All');
-                              setAdminSidebarSection('applications');
-                            }}
-                            className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-slate-400 text-left shadow-sm transition"
-                          >
-                            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                              Total Applications
-                            </p>
-                            <p className="text-4xl font-extrabold text-slate-900 mt-2">
-                              {totalApplicationsCount}
-                            </p>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAdminStatusTab('Conditional');
-                              setAdminSidebarSection('applications');
-                            }}
-                            className="p-6 rounded-2xl bg-white border border-amber-200 hover:bg-amber-50/40 text-left shadow-sm transition"
-                          >
-                            <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                              Conditional Offer
-                            </p>
-                            <p className="text-4xl font-extrabold text-amber-700 mt-2">
-                              {conditionalOffersCount}
-                            </p>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAdminStatusTab('Unconditional');
-                              setAdminSidebarSection('applications');
-                            }}
-                            className="p-6 rounded-2xl bg-white border border-emerald-200 hover:bg-emerald-50/40 text-left shadow-sm transition"
-                          >
-                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                              Unconditional Offer
-                            </p>
-                            <p className="text-4xl font-extrabold text-emerald-700 mt-2">
-                              {unconditionalOffersCount}
-                            </p>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAdminStatusTab('Rejected');
-                              setAdminSidebarSection('applications');
-                            }}
-                            className="p-6 rounded-2xl bg-white border border-red-200 hover:bg-red-50/40 text-left shadow-sm transition"
-                          >
-                            <p className="text-xs font-bold uppercase tracking-wider text-red-600">
-                              Total Rejected
-                            </p>
-                            <p className="text-4xl font-extrabold text-red-600 mt-2">
-                              {rejectedApplicationsCount}
-                            </p>
-                          </button>
-                        </div>
-
-                        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">
-                            Applications by Country
-                          </h2>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                            {['Canada', 'USA', 'Australia', 'UK'].map((country) => (
-                              <button
-                                key={country}
-                                type="button"
-                                onClick={() => {
-                                  setAdminCountryTab(country);
-                                  setAdminStatusTab('All');
-                                  setAdminSidebarSection('applications');
-                                }}
-                                className="p-4 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-left transition"
-                              >
-                                <p className="text-xs font-bold text-blue-700">{country}</p>
-                                <p className="text-2xl font-extrabold text-slate-900 mt-1">
-                                  {adminCountryCounts[country]}
-                                </p>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* SECTION 2: STUDENT APPLICATIONS TABLE + ASSIGN TO EMPLOYEE */}
-                    {adminSidebarSection === 'applications' && (
-                      <div className="space-y-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {['All', 'Conditional', 'Unconditional', 'Rejected'].map((stTab) => (
-                            <button
-                              key={stTab}
-                              type="button"
-                              onClick={() => setAdminStatusTab(stTab)}
-                              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
-                                adminStatusTab === stTab
-                                  ? 'bg-slate-900 text-white border-slate-900'
-                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                              }`}
-                            >
-                              {stTab === 'All' ? 'All Statuses' : stTab}
-                            </button>
-                          ))}
-
-                          <span className="text-slate-300 mx-1">|</span>
-
-                          {['All', 'Canada', 'USA', 'Australia', 'UK'].map((country) => (
-                            <button
-                              key={country}
-                              type="button"
-                              onClick={() => setAdminCountryTab(country)}
-                              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border ${
-                                adminCountryTab === country
-                                  ? 'bg-blue-700 text-white border-blue-700'
-                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                              }`}
-                            >
-                              <span>{country === 'All' ? 'All Countries' : country}</span>
-                              <span
-                                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                                  adminCountryTab === country
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-slate-100 text-slate-600'
-                                }`}
-                              >
-                                {adminCountryCounts[country]}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                          <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                              <h2 className="font-bold text-lg text-slate-900">
-                                {adminStatusTab === 'All' ? 'All' : adminStatusTab}{' '}
-                                {adminCountryTab === 'All'
-                                  ? 'Student Applications'
-                                  : `${adminCountryTab} Applications`}{' '}
-                                ({filteredAdminApplications.length})
-                              </h2>
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                Assign applications to Team members, update status, or send notes to
-                                students.
-                              </p>
-                            </div>
-                            <div className="relative w-full sm:w-72">
-                              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-                              <input
-                                type="text"
-                                placeholder="Search ID, student, university..."
-                                value={adminSearchQuery}
-                                onChange={(e) => setAdminSearchQuery(e.target.value)}
-                                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs"
-                              />
-                            </div>
-                          </div>
-
-                          {filteredAdminApplications.length === 0 ? (
-                            <div className="p-8 text-center text-sm text-slate-500">
-                              No matching applications found.
-                            </div>
-                          ) : (
-                            <div className="overflow-x-auto">
-                              <table className="w-full text-left border-collapse">
-                                <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
-                                    <th className="py-3.5 px-4">Ref ID</th>
-                                    <th className="py-3.5 px-4">Student</th>
-                                    <th className="py-3.5 px-4">Country</th>
-                                    <th className="py-3.5 px-4">Target Institution</th>
-                                    <th className="py-3.5 px-4">Assign Employee</th>
-                                    <th className="py-3.5 px-4">Update Status</th>
-                                    <th className="py-3.5 px-4">Notes &amp; Docs</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 text-sm">
-                                  {filteredAdminApplications.map((app) => {
-                                    const threadForApp = studentNotes.filter(
-                                      (n) => n.appId === app.id
-                                    );
-                                    const unreadReplyCount = threadForApp.filter(
-                                      (n) => n.sender === 'student' && !n.adminRead
-                                    ).length;
-                                    const assignedEmpId = appAssignments[app.id] || '';
-                                    return (
-                                      <tr key={app.id}>
-                                        <td className="py-4 px-4 font-mono font-bold text-blue-700">
-                                          {app.id}
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <p className="font-semibold">{app.student_name}</p>
-                                          <p className="text-xs text-slate-500">
-                                            {app.student_email}
-                                          </p>
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
-                                            {app.current_country || 'N/A'}
-                                          </span>
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <p className="font-semibold">
-                                            {app.target_university}
-                                          </p>
-                                          <p className="text-xs text-slate-500">{app.course}</p>
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <select
-                                            value={assignedEmpId}
-                                            onChange={(e) =>
-                                              handleAssignApplicationToEmployee(
-                                                app.id,
-                                                e.target.value
-                                              )
-                                            }
-                                            className={`px-2.5 py-2 rounded-xl border text-xs font-semibold ${
-                                              assignedEmpId
-                                                ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                                                : 'bg-white text-slate-600 border-slate-300'
-                                            }`}
-                                          >
-                                            <option value="">-- Unassigned --</option>
-                                            {employees.map((emp) => (
-                                              <option key={emp.empId} value={emp.empId}>
-                                                {emp.name} ({emp.empId})
-                                              </option>
-                                            ))}
-                                          </select>
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <select
-                                            value={app.status}
-                                            onChange={(e) =>
-                                              updateApplicationStatus(app.id, e.target.value)
-                                            }
-                                            className={`px-3 py-2 rounded-xl border text-xs font-semibold ${
-                                              app.status === 'Rejected'
-                                                ? 'bg-red-50 text-red-700 border-red-300'
-                                                : 'bg-white text-slate-900 border-slate-300'
-                                            }`}
-                                          >
-                                            {STATUS_STEPS.map((st) => (
-                                              <option
-                                                key={st}
-                                                value={st}
-                                                className={
-                                                  st === 'Rejected'
-                                                    ? 'text-red-700 font-semibold bg-red-50'
-                                                    : 'text-slate-900 bg-white'
-                                                }
-                                              >
-                                                {st}
-                                              </option>
-                                            ))}
-                                          </select>
-                                          {(app.status === 'Conditional Offer Issued' ||
-                                            app.status ===
-                                              'Unconditional Offer Letter Ready') && (
-                                            <div className="mt-2 space-y-1">
-                                              <label className="block text-[11px] font-semibold text-emerald-700">
-                                                Upload Offer Letter
-                                              </label>
-                                              <input
-                                                type="file"
-                                                accept=".pdf,.png,.jpg,.jpeg"
-                                                onChange={(e) =>
-                                                  handleUploadOfferLetter(
-                                                    app.id,
-                                                    e.target.files?.[0]
-                                                  )
-                                                }
-                                                className="block w-full text-[11px] text-slate-600"
-                                              />
-                                              {offerLetters?.[app.id]?.fileName && (
-                                                <p className="text-[11px] text-emerald-800 truncate">
-                                                  Uploaded: {offerLetters[app.id].fileName}
-                                                </p>
-                                              )}
-                                            </div>
-                                          )}
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <div className="flex flex-wrap items-center gap-2">
-                                            <button
-                                              type="button"
-                                              onClick={() => handleOpenAdminNoteModal(app)}
-                                              className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold text-xs flex items-center gap-1"
-                                            >
-                                              <MessageSquarePlus className="w-3.5 h-3.5" />
-                                              Notes ({threadForApp.length})
-                                              {unreadReplyCount > 0 && (
-                                                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px]">
-                                                  New
-                                                </span>
-                                              )}
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                setOpenDocStudentEmail(
-                                                  openDocStudentEmail === app.student_email
-                                                    ? null
-                                                    : app.student_email
-                                                )
-                                              }
-                                              className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs"
-                                            >
-                                              Docs
-                                            </button>
-                                          </div>
-                                        </td>
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                        </div>
-
-                        {openDocStudentEmail && (
-                          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="font-bold text-base text-slate-900">
-                                Student Documents: {openDocStudentEmail}
-                              </h3>
-                              <button
-                                type="button"
-                                onClick={() => setOpenDocStudentEmail(null)}
-                                className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                              >
-                                Close
-                              </button>
-                            </div>
-                            {!studentDocs[openDocStudentEmail] ||
-                            Object.keys(studentDocs[openDocStudentEmail]).length === 0 ? (
-                              <p className="text-sm text-slate-500">
-                                This student has not uploaded any documents yet.
-                              </p>
-                            ) : (
-                              <div className="space-y-2">
-                                {STUDENT_DOC_SLOTS.map((slot) => {
-                                  const item = studentDocs[openDocStudentEmail]?.[slot.id];
-                                  return (
-                                    <div
-                                      key={slot.id}
-                                      className="flex flex-wrap items-center justify-between gap-2 text-sm py-2 px-3 rounded-xl border border-slate-100 bg-slate-50/50"
-                                    >
-                                      <div>
-                                        <span className="font-medium text-slate-800">
-                                          {slot.label}
-                                        </span>
-                                        <span className="text-xs text-slate-500 ml-1">
-                                          ({slot.required ? 'Mandatory' : 'Optional'})
-                                        </span>
-                                        <span className="text-slate-600 ml-2">
-                                          {item ? item.fileName : 'Pending'}
-                                        </span>
-                                      </div>
-                                      {item?.dataUrl && (
-                                        <a
-                                          href={item.dataUrl}
-                                          download={item.fileName || `${slot.id}.pdf`}
-                                          className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-                                        >
-                                          Download
-                                        </a>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* SECTION 3: TEAM MANAGEMENT */}
-                    {adminSidebarSection === 'team' && (
-                      <div className="space-y-6">
-                        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-                          <div>
-                            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                              <UserPlus className="w-5 h-5 text-blue-700" /> Create New Employee
-                              Login
-                            </h2>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              Employees log in at{' '}
-                              <span className="font-mono font-semibold text-blue-700">
-                                /{EMPLOYEE_PORTAL_SLUG}
-                              </span>{' '}
-                              using their Employee ID (or email) and Password.
-                            </p>
-                          </div>
-
-                          <form
-                            onSubmit={handleCreateEmployee}
-                            className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"
-                          >
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Employee Name *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                placeholder="e.g. Amanpreet Kaur"
-                                value={newEmpForm.name}
-                                onChange={(e) =>
-                                  setNewEmpForm({ ...newEmpForm, name: e.target.value })
-                                }
-                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Employee ID *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                placeholder="e.g. EMP-1001"
-                                value={newEmpForm.empId}
-                                onChange={(e) =>
-                                  setNewEmpForm({ ...newEmpForm, empId: e.target.value })
-                                }
-                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Contact Number *
-                              </label>
-                              <input
-                                type="tel"
-                                required
-                                placeholder="+91 98765 43210"
-                                value={newEmpForm.phone}
-                                onChange={(e) =>
-                                  setNewEmpForm({ ...newEmpForm, phone: e.target.value })
-                                }
-                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Email Address *
-                              </label>
-                              <input
-                                type="email"
-                                required
-                                placeholder="employee@onshoreadmissions.com"
-                                value={newEmpForm.email}
-                                onChange={(e) =>
-                                  setNewEmpForm({ ...newEmpForm, email: e.target.value })
-                                }
-                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                Employee Country *
-                              </label>
-                              <select
-                                value={newEmpForm.country}
-                                onChange={(e) =>
-                                  setNewEmpForm({ ...newEmpForm, country: e.target.value })
-                                }
-                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                              >
-                                <option value="Canada">Canada</option>
-                                <option value="USA">USA</option>
-                                <option value="Australia">Australia</option>
-                                <option value="UK">UK</option>
-                                <option value="India">India</option>
-                                <option value="All Countries">All Countries</option>
-                              </select>
-                            </div>
-
-                            <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                                New Password *
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                minLength={4}
-                                placeholder="Create login password"
-                                value={newEmpForm.password}
-                                onChange={(e) =>
-                                  setNewEmpForm({ ...newEmpForm, password: e.target.value })
-                                }
-                                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
-                              />
-                            </div>
-
-                            <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-1">
-                              <button
-                                type="submit"
-                                className="px-6 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold flex items-center gap-2"
-                              >
-                                <UserPlus className="w-4 h-4" /> Generate Employee Login
-                              </button>
-                            </div>
-                          </form>
-                        </div>
-
-                        {/* Total Employees List */}
-                        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                          <div className="p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <h2 className="font-bold text-lg text-slate-900">
-                                Total Team Employees ({employees.length})
-                              </h2>
-                              <p className="text-xs text-slate-500 mt-0.5">
-                                Track active, accepted, and rejected applications per employee and
-                                send direct instructions.
-                              </p>
-                            </div>
-                          </div>
-
-                          {employees.length === 0 ? (
-                            <div className="p-8 text-center text-sm text-slate-500">
-                              No employees created yet. Use the form above to generate your first
-                              employee login.
-                            </div>
-                          ) : (
-                            <div className="overflow-x-auto">
-                              <table className="w-full text-left border-collapse">
-                                <thead>
-                                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
-                                    <th className="py-3.5 px-4">Employee</th>
-                                    <th className="py-3.5 px-4">Contact &amp; Country</th>
-                                    <th className="py-3.5 px-4">Password</th>
-                                    <th className="py-3.5 px-4">Active</th>
-                                    <th className="py-3.5 px-4">Accepted</th>
-                                    <th className="py-3.5 px-4">Rejected</th>
-                                    <th className="py-3.5 px-4">Actions</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100 text-sm">
-                                  {employees.map((emp) => {
-                                    const empApps = applications.filter(
-                                      (a) => appAssignments[a.id] === emp.empId
-                                    );
-                                    const acceptedCount = empApps.filter(
-                                      (a) =>
-                                        a.status === 'Conditional Offer Issued' ||
-                                        a.status === 'Unconditional Offer Letter Ready'
-                                    ).length;
-                                    const rejectedCount = empApps.filter(
-                                      (a) => a.status === 'Rejected'
-                                    ).length;
-                                    const activeCount =
-                                      empApps.length - acceptedCount - rejectedCount;
-
-                                    const unreadReply = empAdminNotes.filter(
-                                      (m) =>
-                                        m.empId === emp.empId &&
-                                        m.sender === 'employee' &&
-                                        !m.adminRead
-                                    ).length;
-
-                                    return (
-                                      <tr key={emp.empId}>
-                                        <td className="py-4 px-4">
-                                          <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-                                            {emp.empId}
-                                          </span>
-                                          <p className="font-semibold text-slate-900 mt-1">
-                                            {emp.name}
-                                          </p>
-                                        </td>
-                                        <td className="py-4 px-4 text-xs">
-                                          <p className="text-slate-800">{emp.email}</p>
-                                          <p className="text-slate-500">
-                                            {emp.phone} • <strong>{emp.country}</strong>
-                                          </p>
-                                        </td>
-                                        <td className="py-4 px-4 font-mono text-xs text-slate-700">
-                                          {emp.password}
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700">
-                                            {activeCount}
-                                          </span>
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
-                                            {acceptedCount}
-                                          </span>
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700">
-                                            {rejectedCount}
-                                          </span>
-                                        </td>
-                                        <td className="py-4 px-4">
-                                          <div className="flex flex-wrap items-center gap-2">
-                                            <button
-                                              type="button"
-                                              onClick={() => handleOpenAdminEmployeeChat(emp)}
-                                              className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold flex items-center gap-1"
-                                            >
-                                              <MessageSquarePlus className="w-3.5 h-3.5" />
-                                              Add Note
-                                              {unreadReply > 0 && (
-                                                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px]">
-                                                  New
-                                                </span>
-                                              )}
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleEmployeeStatus(emp.empId)}
-                                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold ${
-                                                emp.active === false
-                                                  ? 'bg-emerald-50 text-emerald-700'
-                                                  : 'bg-slate-100 text-slate-700 hover:bg-red-50 hover:text-red-700'
-                                              }`}
-                                            >
-                                              {emp.active === false ? 'Enable' : 'Disable'}
-                                            </button>
-                                          </div>
-                                        </td>
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* SECTION 4: BULK UPLOAD INSTITUTIONS */}
-                    {adminSidebarSection === 'institutions' && (
-                      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-                        <h2 className="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
-                          <Building2 className="w-5 h-5 text-blue-700" /> Bulk Upload
-                          Universities / Colleges (JSON)
-                        </h2>
-                        <p className="text-xs text-slate-500 mb-4">
-                          Paste JSON array with name, type (University/College), country, city,
-                          eligibility, and courses.
-                        </p>
-                        <form onSubmit={handleBulkImportInstitutions} className="space-y-3">
-                          <textarea
-                            rows={7}
-                            required
-                            placeholder='[{"name":"New College","type":"College","country":"Canada","city":"Toronto, ON","eligibility":"Min 60%, valid Study Permit","courses":["Cloud Computing","Cybersecurity"]}]'
-                            value={bulkJsonInput}
-                            onChange={(e) => setBulkJsonInput(e.target.value)}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
-                          />
-                          <button
-                            type="submit"
-                            className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold"
-                          >
-                            Import Bulk Institutions
-                          </button>
-                        </form>
-                      </div>
-                    )}
-
-                    {/* SECTION 5: PUBLISH NEW GUIDE */}
-                    {adminSidebarSection === 'guides' && (
-                      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
-                        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                          <Plus className="w-5 h-5 text-blue-700" /> Publish New Guide
-                        </h2>
-                        <form onSubmit={handlePublishBlog} className="space-y-3">
-                          <input
-                            type="text"
-                            required
-                            placeholder="Article Title"
-                            value={newBlog.title}
-                            onChange={(e) =>
-                              setNewBlog({ ...newBlog, title: e.target.value })
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                          />
-                          <select
-                            value={newBlog.category}
-                            onChange={(e) =>
-                              setNewBlog({ ...newBlog, category: e.target.value })
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                          >
-                            <option value="Canada Onshore">Canada Onshore</option>
-                            <option value="USA Onshore">USA Onshore</option>
-                            <option value="Australia Onshore">Australia Onshore</option>
-                            <option value="UK Onshore">UK Onshore</option>
-                          </select>
-                          <textarea
-                            rows={5}
-                            required
-                            placeholder="Write full guide content..."
-                            value={newBlog.content}
-                            onChange={(e) =>
-                              setNewBlog({ ...newBlog, content: e.target.value })
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                          />
-                          <button
-                            type="submit"
-                            className="px-5 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold"
-                          >
-                            Publish Article
-                          </button>
-                        </form>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* ==================== OTHER PAGES ==================== */}
-        {!isEmployeeRoute && activePage === 'providers' && (
+        {/* ==================== OTHER PUBLIC PAGES ==================== */}
+        {portalMode === 'public' && activePage === 'providers' && (
           <section className="max-w-4xl mx-auto px-4 py-12">
             <div className="bg-white rounded-3xl p-8 border border-slate-200 space-y-6">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold">
@@ -4564,7 +4622,7 @@ export default function App() {
           </section>
         )}
 
-        {!isEmployeeRoute && activePage === 'blogs' && (
+        {portalMode === 'public' && activePage === 'blogs' && (
           <section className="max-w-5xl mx-auto px-4 py-12">
             {selectedBlog ? (
               <div className="bg-white rounded-3xl p-8 border border-slate-200 space-y-4">
@@ -4611,7 +4669,7 @@ export default function App() {
           </section>
         )}
 
-        {!isEmployeeRoute && activePage === 'careers' && (
+        {portalMode === 'public' && activePage === 'careers' && (
           <section className="max-w-4xl mx-auto px-4 py-12">
             <div className="bg-white rounded-3xl p-8 border border-slate-200 space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">
@@ -4625,7 +4683,7 @@ export default function App() {
           </section>
         )}
 
-        {!isEmployeeRoute && activePage === 'contact' && (
+        {portalMode === 'public' && activePage === 'contact' && (
           <section className="max-w-4xl mx-auto px-4 py-12">
             <div className="bg-white rounded-3xl p-8 border border-slate-200 grid md:grid-cols-2 gap-8">
               <div className="space-y-4">
@@ -4688,7 +4746,7 @@ export default function App() {
         </div>
       </footer>
 
-      {!isEmployeeRoute && activePage === 'home' && (
+      {portalMode === 'public' && activePage === 'home' && (
         <a
           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
             WHATSAPP_DEFAULT_TEXT
