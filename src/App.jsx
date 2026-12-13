@@ -292,6 +292,29 @@ function safeWriteJson(key, value) {
   } catch (_) {}
 }
 
+function readSessionJson(key, fallback = null) {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function writeSessionJson(key, value) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch (_) {}
+}
+
+function clearSessionKey(key) {
+  try {
+    sessionStorage.removeItem(key);
+  } catch (_) {}
+}
+
 function detectPortalModeFromUrl() {
   if (typeof window === 'undefined') return 'public';
   const path = (window.location.pathname || '').replace(/\/+$/, '').toLowerCase();
@@ -311,7 +334,6 @@ export default function App() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Sync browser URL changes (/employee-0066, /admin, /)
   useEffect(() => {
     const onPopState = () => {
       setPortalMode(detectPortalModeFromUrl());
@@ -353,7 +375,6 @@ export default function App() {
   const [typeFilter, setTypeFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Destination slider
   const destinationSliderRef = useRef(null);
   const [activeDestinationIndex, setActiveDestinationIndex] = useState(0);
 
@@ -584,7 +605,6 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  // New transfer application form
   const firstCanadaUni = useMemo(() => {
     const list = INITIAL_UNIVERSITIES.filter((u) => u.country === 'Canada');
     return list[0]?.universityName || list[0]?.name || '';
@@ -895,9 +915,9 @@ export default function App() {
     showToast('Reply Sent', 'Your reply has been sent to Admin.');
   };
 
-  // ==================== EMPLOYEE PORTAL (/employee-0066) STATE ====================
+  // ==================== EMPLOYEE PORTAL (/employee-0066) STATE (sessionStorage) ====================
   const [loggedInEmployee, setLoggedInEmployee] = useState(() =>
-    safeReadJson(EMP_SESSION_KEY, null)
+    readSessionJson(EMP_SESSION_KEY, null)
   );
   const [empLoginForm, setEmpLoginForm] = useState({
     identifier: '',
@@ -930,15 +950,13 @@ export default function App() {
     }
 
     setLoggedInEmployee(matched);
-    safeWriteJson(EMP_SESSION_KEY, matched);
+    writeSessionJson(EMP_SESSION_KEY, matched);
     showToast('Employee Logged In', `Welcome, ${matched.name} (${matched.empId})`);
   };
 
   const handleEmployeeLogout = () => {
     setLoggedInEmployee(null);
-    try {
-      localStorage.removeItem(EMP_SESSION_KEY);
-    } catch (_) {}
+    clearSessionKey(EMP_SESSION_KEY);
     showToast('Logged Out', 'Employee session closed.');
   };
 
@@ -986,14 +1004,10 @@ export default function App() {
     });
   }, [assignedApplicationsForEmployee, empStatusFilter, empSearchQuery]);
 
-  // ==================== ADMIN PORTAL STATE ====================
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState(() => {
-    try {
-      return localStorage.getItem(ADMIN_SESSION_KEY) === 'true';
-    } catch (_) {
-      return false;
-    }
-  });
+  // ==================== ADMIN PORTAL STATE (sessionStorage) ====================
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState(
+    () => readSessionJson(ADMIN_SESSION_KEY, false) === true
+  );
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
   const [adminSidebarSection, setAdminSidebarSection] = useState('overview');
   const [adminStatusTab, setAdminStatusTab] = useState('All');
@@ -1010,9 +1024,7 @@ export default function App() {
     e.preventDefault();
     if (adminPasswordInput.trim() === ADMIN_PASSCODE) {
       setIsAdminUnlocked(true);
-      try {
-        localStorage.setItem(ADMIN_SESSION_KEY, 'true');
-      } catch (_) {}
+      writeSessionJson(ADMIN_SESSION_KEY, true);
       setAdminPasswordInput('');
       showToast('Admin Unlocked', 'Welcome to Admin Dashboard.');
     } else {
@@ -1753,7 +1765,6 @@ export default function App() {
               ))}
             </nav>
 
-            {/* ONLY Student Portal button shown on Main Website */}
             <div className="hidden md:flex items-center">
               <button
                 type="button"
@@ -1921,7 +1932,6 @@ export default function App() {
               </div>
             ) : (
               <div className="space-y-6">
-                {/* Employee Header with Bell Icon Popup & Refresh */}
                 <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white p-6 rounded-2xl">
                   <div>
                     <div className="flex items-center gap-2">
@@ -1973,7 +1983,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 5 Summary Metric Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                   <button
                     type="button"
@@ -2075,7 +2084,6 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Assigned Students Table */}
                 <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                   <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -2217,7 +2225,6 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Employee Document Viewer / Download Drawer */}
                 {openDocStudentEmail && (
                   <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
                     <div className="flex items-center justify-between gap-2">
@@ -2332,9 +2339,7 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         setIsAdminUnlocked(false);
-                        try {
-                          localStorage.removeItem(ADMIN_SESSION_KEY);
-                        } catch (_) {}
+                        clearSessionKey(ADMIN_SESSION_KEY);
                       }}
                       className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-sm font-semibold"
                     >
@@ -2344,7 +2349,6 @@ export default function App() {
                 </div>
 
                 <div className="grid lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Sidebar Navigation */}
                   <aside className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-3 space-y-1.5 shadow-sm">
                     <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                       Admin Menu
@@ -2447,9 +2451,7 @@ export default function App() {
                     </button>
                   </aside>
 
-                  {/* Right Content Pane */}
                   <div className="lg:col-span-9 space-y-6">
-                    {/* SECTION 1: OVERVIEW */}
                     {adminSidebarSection === 'overview' && (
                       <div className="space-y-6">
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -2545,7 +2547,6 @@ export default function App() {
                       </div>
                     )}
 
-                    {/* SECTION 2: STUDENT APPLICATIONS TABLE + ASSIGN TO EMPLOYEE */}
                     {adminSidebarSection === 'applications' && (
                       <div className="space-y-4">
                         <div className="flex flex-wrap items-center gap-2">
@@ -2839,7 +2840,6 @@ export default function App() {
                       </div>
                     )}
 
-                    {/* SECTION 3: TEAM MANAGEMENT */}
                     {adminSidebarSection === 'team' && (
                       <div className="space-y-6">
                         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
@@ -2973,7 +2973,6 @@ export default function App() {
                           </form>
                         </div>
 
-                        {/* Total Employees List */}
                         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                           <div className="p-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -3102,7 +3101,6 @@ export default function App() {
                       </div>
                     )}
 
-                    {/* SECTION 4: BULK UPLOAD INSTITUTIONS */}
                     {adminSidebarSection === 'institutions' && (
                       <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
                         <h2 className="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
@@ -3132,7 +3130,6 @@ export default function App() {
                       </div>
                     )}
 
-                    {/* SECTION 5: PUBLISH NEW GUIDE */}
                     {adminSidebarSection === 'guides' && (
                       <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
                         <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
@@ -3797,7 +3794,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Student Application Summary Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -3827,7 +3823,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Student Profile Form */}
                 <div className="bg-white rounded-2xl p-6 border border-slate-200 mb-8">
                   <div className="flex items-center justify-between mb-4">
                     <div>
@@ -4167,7 +4162,6 @@ export default function App() {
                   </form>
                 </div>
 
-                {/* Application Form + My Applications */}
                 <div className="grid lg:grid-cols-12 gap-8">
                   <div className="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 h-fit">
                     <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
