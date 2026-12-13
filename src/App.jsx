@@ -501,7 +501,7 @@ export default function App() {
     }
 
     try {
-      await fetch('https://formsubmit.co/ajax/info@theonshoreadmissions.com', {
+      await fetch('https://formsubmit.co/ajax/help@onshoreadmissions.com', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1915,7 +1915,7 @@ export default function App() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  showToast('Partnership Inquiry Sent', 'We will reach out via info@theonshoreadmissions.com.');
+                  showToast('Partnership Inquiry Sent', 'We will reach out via info@onshoreadmissions.com.');
                   e.target.reset();
                 }}
                 className="grid sm:grid-cols-2 gap-4"
@@ -1975,7 +1975,7 @@ export default function App() {
                 <Briefcase className="w-4 h-4" /> Careers
               </div>
               <h1 className="text-3xl font-bold text-slate-900">Join Onshore Admissions</h1>
-              <p className="text-sm text-slate-600">Send your CV to info@theonshoreadmissions.com for counselor and admissions coordinator roles.</p>
+              <p className="text-sm text-slate-600">Send your CV to help@onshoreadmissions.com for counselor and admissions coordinator roles.</p>
             </div>
           </section>
         )}
@@ -1986,10 +1986,10 @@ export default function App() {
               <div className="space-y-4">
                 <h1 className="text-3xl font-bold text-slate-900">Contact Us</h1>
                 <p className="flex items-center gap-2.5 text-sm font-medium text-slate-800">
-                  <Mail className="w-4 h-4 text-blue-700" /> info@theonshoreadmissions.com
+                  <Mail className="w-4 h-4 text-blue-700" /> help@onshoreadmissions.com
                 </p>
                 <p className="flex items-center gap-2.5 text-sm font-medium text-slate-800">
-                  <Globe className="w-4 h-4 text-blue-700" /> www.theonshoreadmissions.com
+                  <Globe className="w-4 h-4 text-blue-700" /> www.onshoreadmissions.com
                 </p>
               </div>
               <form
@@ -2015,7 +2015,7 @@ export default function App() {
       <footer className="bg-slate-950 text-slate-400 py-10 px-4 border-t border-slate-900">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <p className="text-slate-300 font-semibold">© 2026 Onshore Admissions. All rights reserved.</p>
-          <p>Official Support: info@theonshoreadmissions.com</p>
+          <p>Official Support: help@onshoreadmissions.com</p>
         </div>
       </footer>
 
