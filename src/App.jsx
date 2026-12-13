@@ -36,7 +36,7 @@ import {
   ShieldCheck,
   RefreshCw,
 } from 'lucide-react';
-import { UNIVERSITIES_DATA } from './Universities';
+import { UNIVERSITIES_DATA } from './universitiesData';
 
 const WHATSAPP_NUMBER = '14313036515';
 const WHATSAPP_DEFAULT_TEXT = 'Hi! I would like help with onshore study transfer / extension.';
