@@ -105,11 +105,18 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [appForm, setAppForm] = useState(() => {
+    const initialCountry = 'Canada';
+    const countryUnis = UNIVERSITIES_DATA.filter((u) => u.country === initialCountry);
+    const firstUni = countryUnis[0] || UNIVERSITIES_DATA[0];
+    const firstUniName = firstUni.universityName || firstUni.name;
+    const firstCourse = firstUni.courseName || (firstUni.courses && firstUni.courses[0]) || '';
+
     const defaults = {
-      currentCountry: 'Canada',
+      currentCountry: initialCountry,
+      applicationPurpose: 'I want to change my Institute',
       currentInstitution: '',
-      targetUniversity: UNIVERSITIES_DATA[0].name,
-      course: UNIVERSITIES_DATA[0].courses[0],
+      targetUniversity: firstUniName,
+      course: firstCourse,
       intake: 'Jan / Spring 2027',
       passportFile: '',
       transcriptFile: '',
@@ -118,7 +125,15 @@ export default function App() {
     try {
       const saved = localStorage.getItem('toa_saved_app_form_v1');
       if (saved) {
-        return { ...defaults, ...JSON.parse(saved), passportFile: '', transcriptFile: '', visaFile: '' };
+        const parsed = JSON.parse(saved);
+        return {
+          ...defaults,
+          ...parsed,
+          applicationPurpose: parsed.applicationPurpose || 'I want to change my Institute',
+          passportFile: '',
+          transcriptFile: '',
+          visaFile: '',
+        };
       }
     } catch (_) {}
     return defaults;
@@ -374,7 +389,20 @@ export default function App() {
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(userSession));
     } catch (_) {}
     setCurrentUser(userSession);
-    setAppForm((prev) => ({ ...prev, currentCountry: derivedCountry }));
+    const matchingCountryUnis = universities.filter((u) => u.country === derivedCountry);
+    const firstMatch = matchingCountryUnis[0];
+    const firstUniName = firstMatch ? (firstMatch.universityName || firstMatch.name) : '';
+    const firstCourses = firstMatch
+      ? matchingCountryUnis
+          .filter((u) => (u.universityName || u.name) === firstUniName)
+          .flatMap((u) => (u.courseName ? [u.courseName] : (u.courses || [])))
+      : [];
+    setAppForm((prev) => ({
+      ...prev,
+      currentCountry: derivedCountry,
+      targetUniversity: firstUniName || prev.targetUniversity,
+      course: firstCourses[0] || prev.course,
+    }));
     setAuthForm({ name: '', email: '', password: '', country: 'Canada', phone: '' });
     setAuthLoading(false);
     showToast(authMode === 'signup' ? 'Account Created!' : 'Login Successful', `Welcome, ${userSession.name}!`);
@@ -445,7 +473,12 @@ export default function App() {
       listening_score: profileForm.listeningScore,
       writing_score: profileForm.writingScore,
       speaking_score: profileForm.speakingScore,
-      other_details: profileForm.otherDetails,
+      other_details: [
+        `Request: ${appForm.applicationPurpose}`,
+        profileForm.otherDetails,
+      ]
+        .filter(Boolean)
+        .join(' | '),
       profile_updated: profileUpdated,
     };
 
@@ -477,6 +510,7 @@ export default function App() {
         body: JSON.stringify({
           _subject: `New Application Submitted - ${newApp.id} (${newApp.student_name})`,
           Reference_ID: newApp.id,
+          Application_Purpose: appForm.applicationPurpose,
           Student_Name: newApp.student_name,
           Student_Email: newApp.student_email,
           Phone: newApp.phone || 'Not provided',
@@ -657,6 +691,27 @@ export default function App() {
         (a) => a.student_email && a.student_email.toLowerCase() === currentUser.email.toLowerCase()
       )
     : [];
+
+  const countryFilteredInstitutions = universities.filter(
+    (u) => u.country === appForm.currentCountry
+  );
+
+  const uniqueCountryInstitutions = [
+    ...new Set(
+      countryFilteredInstitutions
+        .map((u) => u.universityName || u.name)
+        .filter(Boolean)
+    ),
+  ];
+
+  const availableCoursesForSelectedUni = [
+    ...new Set(
+      countryFilteredInstitutions
+        .filter((u) => (u.universityName || u.name) === appForm.targetUniversity)
+        .flatMap((u) => (u.courseName ? [u.courseName] : (u.courses || [])))
+        .filter(Boolean)
+    ),
+  ];
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col">
@@ -1413,13 +1468,46 @@ export default function App() {
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Current Study Country</label>
                         <select
                           value={appForm.currentCountry}
-                          onChange={(e) => setAppForm({ ...appForm, currentCountry: e.target.value })}
+                          onChange={(e) => {
+                            const selectedCountry = e.target.value;
+                            const countryUnis = universities.filter((u) => u.country === selectedCountry);
+                            const uniqueUnis = [
+                              ...new Set(countryUnis.map((u) => u.universityName || u.name).filter(Boolean)),
+                            ];
+                            const nextUni = uniqueUnis[0] || '';
+                            const nextCourses = [
+                              ...new Set(
+                                countryUnis
+                                  .filter((u) => (u.universityName || u.name) === nextUni)
+                                  .flatMap((u) => (u.courseName ? [u.courseName] : (u.courses || [])))
+                                  .filter(Boolean)
+                              ),
+                            ];
+                            setAppForm({
+                              ...appForm,
+                              currentCountry: selectedCountry,
+                              targetUniversity: nextUni,
+                              course: nextCourses[0] || '',
+                            });
+                          }}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                         >
                           <option value="Canada">Canada</option>
                           <option value="USA">USA</option>
                           <option value="Australia">Australia</option>
                           <option value="UK">UK</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">What would you like to do?</label>
+                        <select
+                          value={appForm.applicationPurpose}
+                          onChange={(e) => setAppForm({ ...appForm, applicationPurpose: e.target.value })}
+                          className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
+                        >
+                          <option value="I want to change my Institute">I want to change my Institute</option>
+                          <option value="I want to extend my visa">I want to extend my visa</option>
                         </select>
                       </div>
 
@@ -1437,52 +1525,63 @@ export default function App() {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Target Institution ({universities.length} Available)
+                          Target Institution ({uniqueCountryInstitutions.length} Available in {appForm.currentCountry})
                         </label>
                         <select
-                          value={appForm.targetUniversity}
+                          required
+                          value={
+                            uniqueCountryInstitutions.includes(appForm.targetUniversity)
+                              ? appForm.targetUniversity
+                              : uniqueCountryInstitutions[0] || ''
+                          }
                           onChange={(e) => {
                             const chosenUniName = e.target.value;
-                            const matchedItems = universities.filter(
+                            const matchedItems = countryFilteredInstitutions.filter(
                               (u) => (u.universityName || u.name) === chosenUniName
                             );
-                            const allCoursesForUni = matchedItems.flatMap((u) =>
-                              u.courseName ? [u.courseName] : (u.courses || [])
-                            );
+                            const allCoursesForUni = [
+                              ...new Set(
+                                matchedItems
+                                  .flatMap((u) => (u.courseName ? [u.courseName] : (u.courses || [])))
+                                  .filter(Boolean)
+                              ),
+                            ];
                             setAppForm({
                               ...appForm,
                               targetUniversity: chosenUniName,
-                              course: allCoursesForUni.includes(appForm.course)
-                                ? appForm.course
-                                : (allCoursesForUni[0] || appForm.course || '')
+                              course: allCoursesForUni[0] || '',
                             });
                           }}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                         >
-                          {[...new Set(universities.map((u) => u.universityName || u.name).filter(Boolean))].map(
-                            (uniName) => {
-                              const sampleUni = universities.find(
-                                (u) => (u.universityName || u.name) === uniName
-                              );
-                              return (
-                                <option key={uniName} value={uniName}>
-                                  {uniName} ({sampleUni?.country || ''})
-                                </option>
-                              );
-                            }
-                          )}
+                          {uniqueCountryInstitutions.map((uniName) => (
+                            <option key={uniName} value={uniName}>
+                              {uniName} ({appForm.currentCountry})
+                            </option>
+                          ))}
                         </select>
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Program / Course</label>
-                        <input
-                          type="text"
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Program / Course ({availableCoursesForSelectedUni.length} Available)
+                        </label>
+                        <select
                           required
-                          value={appForm.course}
+                          value={
+                            availableCoursesForSelectedUni.includes(appForm.course)
+                              ? appForm.course
+                              : availableCoursesForSelectedUni[0] || ''
+                          }
                           onChange={(e) => setAppForm({ ...appForm, course: e.target.value })}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-                        />
+                        >
+                          {availableCoursesForSelectedUni.map((courseTitle) => (
+                            <option key={courseTitle} value={courseTitle}>
+                              {courseTitle}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div>
