@@ -36,6 +36,7 @@ import {
   ShieldCheck,
   RefreshCw,
 } from 'lucide-react';
+import { UNIVERSITIES_DATA } from './Universities';
 
 const WHATSAPP_NUMBER = '14313036515';
 const WHATSAPP_DEFAULT_TEXT = 'Hi! I would like help with onshore study transfer / extension.';
@@ -51,92 +52,7 @@ const EMP_ADMIN_NOTES_KEY = 'onshore_employee_admin_notes_v1';
 const ADMIN_SESSION_KEY = 'onshore_admin_unlocked_v1';
 const ADMIN_PASSCODE = 'ONSHORE2026';
 
-const INITIAL_UNIVERSITIES = [
-  {
-    id: 'uni-1',
-    name: 'University of Toronto',
-    type: 'University',
-    country: 'Canada',
-    city: 'Toronto, ON',
-    tuition: 'CAD $48,000 - $62,000 / yr',
-    intake: 'Sep 2027 / Jan 2028',
-    scholarship: 'Merit Transfer Awards',
-    eligibility: 'Min 3.0 CGPA, valid Canadian Study Permit, official transcripts',
-    courses: ['Computer Science Transfer', 'Commerce & Finance', 'Life Sciences'],
-  },
-  {
-    id: 'uni-2',
-    name: 'Seneca Polytechnic',
-    type: 'College',
-    country: 'Canada',
-    city: 'Toronto, ON',
-    tuition: 'CAD $16,500 - $21,000 / yr',
-    intake: 'Jan 2027 / May 2027 / Sep 2027',
-    scholarship: 'Onshore Pathway Support',
-    eligibility: 'Valid Study Permit, English proficiency or onshore study proof',
-    courses: ['Data Analytics', 'Software Engineering', 'Supply Chain Management'],
-  },
-  {
-    id: 'uni-3',
-    name: 'Arizona State University',
-    type: 'University',
-    country: 'USA',
-    city: 'Tempe, AZ',
-    tuition: 'USD $32,000 - $38,000 / yr',
-    intake: 'Spring / Fall 2027',
-    scholarship: 'New American University Scholarship',
-    eligibility: '2.5+ GPA, SEVIS transfer / F-1 status in good standing',
-    courses: ['Information Technology (STEM)', 'Business Administration', 'Engineering'],
-  },
-  {
-    id: 'uni-4',
-    name: 'University of Melbourne',
-    type: 'University',
-    country: 'Australia',
-    city: 'Melbourne, VIC',
-    tuition: 'AUD $44,000 - $52,000 / yr',
-    intake: 'Mid-Year / Feb 2027',
-    scholarship: 'Melbourne International Undergraduate',
-    eligibility: 'Strong academic record, valid Student Visa (Subclass 500)',
-    courses: ['Master of Information Systems', 'Bachelor of Commerce', 'Data Science'],
-  },
-  {
-    id: 'uni-5',
-    courseName: 'BSc (Hons) Business Management',
-    universityName: 'Regent College London',
-    type: 'University',
-    country: 'UK',
-    city: 'London, UK',
-    location: 'London, United Kingdom',
-    tuitionFeePerYear: 'GBP £14,500',
-    currency: 'GBP',
-    applicationFee: '0 (No Application Fee)',
-    minDepositForCAS: 'GBP £3,000',
-    duration: '3 Years',
-    intakeMonths: ['Jan', 'May', 'Sep'],
-    englishRequirement: 'Medium of Instruction / Waiver accepted',
-    eligibility: 'Valid UK Student Visa / onshore transfer eligibility',
-  },
-  {
-    id: 'uni-6',
-    courseName: 'MSc International Business & Management',
-    universityName: 'University of Greater Manchester',
-    type: 'University',
-    country: 'UK',
-    city: 'Bolton / Greater Manchester, UK',
-    location: 'Greater Manchester, United Kingdom',
-    tuitionFeePerYear: 'GBP £15,200',
-    currency: 'GBP',
-    applicationFee: '0 (No Application Fee)',
-    minDepositForCAS: 'GBP £4,000',
-    duration: '1 Year',
-    intakeMonths: ['Jan', 'May', 'Sep'],
-    englishRequirement: 'Waiver / IELTS equivalent',
-    spouseAllowed: true,
-    spouseBadge: 'Spouse Allowed',
-    eligibility: 'Bachelor degree & onshore transfer eligibility',
-  },
-];
+const INITIAL_UNIVERSITIES = Array.isArray(UNIVERSITIES_DATA) ? UNIVERSITIES_DATA : [];
 
 const INITIAL_BLOGS = [
   {
@@ -216,8 +132,8 @@ const INITIAL_APPLICATIONS = [
     student_name: 'Rohan Sharma',
     student_email: 'rohan.student@example.com',
     current_country: 'Canada',
-    target_university: 'Seneca Polytechnic',
-    course: 'Data Analytics',
+    target_university: 'Fanshawe College - London',
+    course: 'College Diploma - Business - Supply Chain and Operations (BLS3)',
     intake: 'Jan / Spring 2027',
     status: 'Conditional Offer Issued',
     offer_ready: true,
@@ -248,7 +164,7 @@ const INITIAL_APPLICATIONS = [
     student_email: 'simran.student@example.com',
     current_country: 'UK',
     target_university: 'Regent College London',
-    course: 'BSc (Hons) Business Management',
+    course: 'MSc International Business Management',
     intake: 'Jan / Spring 2027',
     status: 'Under Review',
     offer_ready: false,
@@ -358,10 +274,18 @@ export default function App() {
 
   // ==================== UNIVERSITIES & BLOGS ====================
   const [universities, setUniversities] = useState(() =>
-    safeReadJson('onshore_universities_v1', INITIAL_UNIVERSITIES)
+    INITIAL_UNIVERSITIES.length > 0
+      ? INITIAL_UNIVERSITIES
+      : safeReadJson('onshore_universities_v1', [])
   );
   const [blogs, setBlogs] = useState(() => safeReadJson('onshore_blogs_v1', INITIAL_BLOGS));
   const [selectedBlog, setSelectedBlog] = useState(null);
+
+  useEffect(() => {
+    if (INITIAL_UNIVERSITIES.length > 0) {
+      setUniversities(INITIAL_UNIVERSITIES);
+    }
+  }, []);
 
   useEffect(() => {
     safeWriteJson('onshore_universities_v1', universities);
@@ -610,12 +534,20 @@ export default function App() {
     return list[0]?.universityName || list[0]?.name || '';
   }, []);
 
+  const firstCanadaCourse = useMemo(() => {
+    const list = INITIAL_UNIVERSITIES.filter(
+      (u) => u.country === 'Canada' && (u.universityName || u.name) === firstCanadaUni
+    );
+    const item = list[0];
+    return item?.courseName || (item?.courses && item.courses[0]) || '';
+  }, [firstCanadaUni]);
+
   const [appForm, setAppForm] = useState({
     currentCountry: 'Canada',
     applicationPurpose: 'I want to change my Institute',
     currentInstitution: '',
     targetUniversity: firstCanadaUni,
-    course: 'Computer Science Transfer',
+    course: firstCanadaCourse,
     intake: 'Jan / Spring 2027',
   });
 
@@ -3192,15 +3124,17 @@ export default function App() {
                 <div className="lg:col-span-7 space-y-6">
                   <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-semibold">
                     <Sparkles className="w-3.5 h-3.5" />
-                    Direct Onshore Admissions • {universities.length}+ Partner Institutions
+                    Direct Onshore Admissions • {universities.length}+ Partner Courses &amp;
+                    Institutions
                   </div>
                   <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
                     Already Studying in the{' '}
                     <span className="text-blue-400">USA, Canada, Australia, or UK?</span>
                   </h1>
                   <p className="text-lg text-slate-300 max-w-2xl leading-relaxed">
-                    Compare {universities.length}+ partner universities and colleges, check onshore
-                    transfer eligibility, extend your study permit, and track your offer letter live.
+                    Compare {universities.length}+ partner programs across universities and colleges,
+                    check onshore transfer eligibility, extend your study permit, and track your
+                    offer letter live.
                   </p>
                   <div className="flex flex-wrap gap-3 pt-2">
                     <button
@@ -3215,7 +3149,7 @@ export default function App() {
                       onClick={() => navigate('universities')}
                       className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold border border-white/15 transition"
                     >
-                      Browse {universities.length}+ Universities &amp; Colleges
+                      Browse {universities.length}+ Programs
                     </button>
                   </div>
                 </div>
@@ -3227,16 +3161,16 @@ export default function App() {
                     </h3>
                     {[
                       {
-                        title: '100+ Universities & Colleges',
-                        desc: 'Filter institutions across Canada, USA, Australia & UK by course, GPA, and visa rules.',
+                        title: 'Verified Onshore Programs',
+                        desc: 'Filter institutions across Canada, USA, Australia & UK by course, intake, and visa rules.',
                       },
                       {
                         title: '100% Digital Document Portal',
                         desc: 'Upload passport, transcripts & current visa online and track every stage live.',
                       },
                       {
-                        title: 'Onshore Transfer Scholarships',
-                        desc: 'Access tuition waivers and fast-track onshore admission pathways.',
+                        title: 'Onshore Transfer Support',
+                        desc: 'Access clear eligibility guidance and fast-track onshore admission pathways.',
                       },
                     ].map((feat, i) => (
                       <div
@@ -3401,8 +3335,8 @@ export default function App() {
                   {universities.length})
                 </h1>
                 <p className="text-slate-600 mt-1">
-                  Filter by country, institution type (University/College), course, city, or
-                  GPA/eligibility.
+                  Filter by country, institution type (University/College), course, location, or
+                  eligibility.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -3514,38 +3448,52 @@ export default function App() {
                             {item.universityName}
                           </p>
                           <div className="mt-4 space-y-1.5 text-xs text-slate-600 border-t border-slate-100 pt-3">
-                            <p>
-                              <strong className="text-slate-800">Location:</strong>{' '}
-                              {item.location}
-                            </p>
-                            <p>
-                              <strong className="text-slate-800">
-                                Tuition Fees / Year ({item.currency || 'GBP'}):
-                              </strong>{' '}
-                              {item.tuitionFeePerYear}
-                            </p>
-                            <p>
-                              <strong className="text-slate-800">Application Fees:</strong>{' '}
-                              <span className="text-emerald-700 font-semibold">
-                                {item.applicationFee || '0 (No Application Fee)'}
-                              </span>
-                            </p>
-                            <p>
-                              <strong className="text-slate-800">{depositLabel}</strong>{' '}
-                              {item.minDeposit || item.minDepositForCAS}
-                            </p>
-                            <p>
-                              <strong className="text-slate-800">Duration:</strong>{' '}
-                              {item.duration}
-                            </p>
-                            <p>
-                              <strong className="text-slate-800">Upcoming Intakes:</strong>{' '}
-                              {intakesDisplay}
-                            </p>
-                            <p>
-                              <strong className="text-slate-800">English Requirement:</strong>{' '}
-                              {item.englishRequirement || 'Waiver'}
-                            </p>
+                            {item.location && (
+                              <p>
+                                <strong className="text-slate-800">Location:</strong>{' '}
+                                {item.location}
+                              </p>
+                            )}
+                            {item.tuitionFeePerYear && (
+                              <p>
+                                <strong className="text-slate-800">
+                                  Tuition Fees / Year ({item.currency || item.country}):
+                                </strong>{' '}
+                                {item.tuitionFeePerYear}
+                              </p>
+                            )}
+                            {item.applicationFee && (
+                              <p>
+                                <strong className="text-slate-800">Application Fees:</strong>{' '}
+                                <span className="text-emerald-700 font-semibold">
+                                  {item.applicationFee}
+                                </span>
+                              </p>
+                            )}
+                            {(item.minDeposit || item.minDepositForCAS) && (
+                              <p>
+                                <strong className="text-slate-800">{depositLabel}</strong>{' '}
+                                {item.minDeposit || item.minDepositForCAS}
+                              </p>
+                            )}
+                            {item.duration && (
+                              <p>
+                                <strong className="text-slate-800">Duration:</strong>{' '}
+                                {item.duration}
+                              </p>
+                            )}
+                            {intakesDisplay && (
+                              <p>
+                                <strong className="text-slate-800">Upcoming Intakes:</strong>{' '}
+                                {intakesDisplay}
+                              </p>
+                            )}
+                            {item.englishRequirement && (
+                              <p>
+                                <strong className="text-slate-800">English Requirement:</strong>{' '}
+                                {item.englishRequirement}
+                              </p>
+                            )}
                             {item.eligibility && (
                               <p>
                                 <strong className="text-slate-800">Onshore Eligibility:</strong>{' '}
@@ -3558,18 +3506,24 @@ export default function App() {
                         <>
                           <h3 className="text-xl font-bold text-slate-900 mt-3">{item.name}</h3>
                           <div className="flex flex-wrap gap-4 text-xs text-slate-500 mt-2">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="w-3.5 h-3.5" />
-                              {item.city}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Calendar className="w-3.5 h-3.5" />
-                              {intakesDisplay}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <DollarSign className="w-3.5 h-3.5" />
-                              {item.tuition}
-                            </span>
+                            {item.city && (
+                              <span className="flex items-center gap-1">
+                                <MapPin className="w-3.5 h-3.5" />
+                                {item.city}
+                              </span>
+                            )}
+                            {intakesDisplay && (
+                              <span className="flex items-center gap-1">
+                                <Calendar className="w-3.5 h-3.5" />
+                                {intakesDisplay}
+                              </span>
+                            )}
+                            {item.tuition && (
+                              <span className="flex items-center gap-1">
+                                <DollarSign className="w-3.5 h-3.5" />
+                                {item.tuition}
+                              </span>
+                            )}
                           </div>
                           {item.eligibility && (
                             <div className="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
