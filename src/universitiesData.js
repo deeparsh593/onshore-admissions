@@ -648,6 +648,24 @@ export const UNIVERSITIES_DATA = [
     englishRequirement: 'IELTS 6.0 (6.0 W/S) or Class 12 English Waiver',
     eligibility: 'Bachelor’s degree (55%+) + Valid UK Student Visa / Onshore Transfer'
   },
+  {
+    id: 'uk-7',
+    country: 'UK',
+    type: 'Course',
+    courseName: 'Master of Research (MRes)',
+    universityName: 'York St John University',
+    location: 'York / London Campus',
+    currency: 'GBP',
+    tuitionFeePerYear: '£11,800 (2026–27) / £12,000 (2027 entry)',
+    applicationFee: '£0 (No Application Fee)',
+    minDeposit: 'Check Offer / CAS Terms',
+    duration: '1 Year Full-Time',
+    intakes: 'Feb 2027 / Sep 2027',
+    englishRequirement: 'IELTS 6.5 (min 6.0) or equivalent / English waiver',
+    eligibility: 'Bachelor’s degree (2:2 or equivalent) + Research proposal / interview as applicable',
+    spouseAllowed: true,
+    spouseBadge: 'Spouse Allowed'
+  },
   // ==================== AUSTRALIA COURSES (Application Fee: AUD $0) ====================
   {
     id: 'au-1',
