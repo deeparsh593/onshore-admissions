@@ -5,7 +5,7 @@ import {
   Upload, Mail, Briefcase, Building2, UserCheck, ShieldCheck,
   Search, ChevronRight, ChevronLeft, ArrowRight, Plus, LogOut, User, MapPin,
   DollarSign, Calendar, Send, Menu, X, Sparkles, Lock, Eye, EyeOff,
-  Bell, MessageSquarePlus
+  Bell, MessageSquarePlus, LayoutDashboard, Users
 } from 'lucide-react';
 import { UNIVERSITIES_DATA } from './universitiesData';
 
@@ -127,6 +127,7 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [adminSidebarSection, setAdminSidebarSection] = useState('overview');
   const [adminStatusTab, setAdminStatusTab] = useState('All');
   const [adminCountryTab, setAdminCountryTab] = useState('All');
   const [adminSearchQuery, setAdminSearchQuery] = useState('');
@@ -139,7 +140,7 @@ export default function App() {
     }
   });
 
-  // Student Notes / Messages State (Admin -> Student Dashboard + Automatic Email)
+  // Two-way Student <-> Admin Notes & Replies
   const [studentNotes, setStudentNotes] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem(STUDENT_NOTES_KEY) || '[]');
@@ -151,6 +152,8 @@ export default function App() {
   const [noteForm, setNoteForm] = useState({ docRequirement: '', message: '' });
   const [sendingNote, setSendingNote] = useState(false);
   const [bellPopupOpen, setBellPopupOpen] = useState(false);
+  const [studentReplyInputs, setStudentReplyInputs] = useState({});
+  const [selectedReplyAppId, setSelectedReplyAppId] = useState('');
 
   const [universities, setUniversities] = useState(UNIVERSITIES_DATA);
   const [bulkJsonInput, setBulkJsonInput] = useState('');
@@ -629,17 +632,31 @@ export default function App() {
     showToast('Status Updated', `Application ${id} updated to "${newStatus}".`);
   };
 
+  const handleOpenAdminNoteModal = (app) => {
+    setNoteModalApp(app);
+    setNoteForm({ docRequirement: '', message: '' });
+    // Mark student replies on this application as read by admin
+    const updated = studentNotes.map((n) =>
+      n.appId === app.id && n.sender === 'student' ? { ...n, adminRead: true } : n
+    );
+    setStudentNotes(updated);
+    try {
+      localStorage.setItem(STUDENT_NOTES_KEY, JSON.stringify(updated));
+    } catch (_) {}
+  };
+
   const handleAdminSendNote = async (e) => {
     e.preventDefault();
     if (!noteModalApp) return;
     if (!noteForm.docRequirement.trim() && !noteForm.message.trim()) {
-      showToast('Empty Note', 'Please enter document requirement or a message.');
+      showToast('Empty Message', 'Please enter a document requirement or message.');
       return;
     }
 
     setSendingNote(true);
     const createdNote = {
       id: `NOTE-${Date.now()}`,
+      sender: 'admin',
       appId: noteModalApp.id,
       studentEmail: (noteModalApp.student_email || '').toLowerCase(),
       studentName: noteModalApp.student_name,
@@ -654,15 +671,15 @@ export default function App() {
         minute: '2-digit',
       }),
       read: false,
+      adminRead: true,
     };
 
-    const updatedNotes = [createdNote, ...studentNotes];
+    const updatedNotes = [...studentNotes, createdNote];
     setStudentNotes(updatedNotes);
     try {
       localStorage.setItem(STUDENT_NOTES_KEY, JSON.stringify(updatedNotes));
     } catch (_) {}
 
-    // Automatic Email Notification to Student's Registered Email
     if (createdNote.studentEmail) {
       try {
         await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(createdNote.studentEmail)}`, {
@@ -687,21 +704,66 @@ export default function App() {
 
     setSendingNote(false);
     setNoteForm({ docRequirement: '', message: '' });
-    setNoteModalApp(null);
     showToast(
-      'Note Sent & Emailed!',
-      `Message added to ${createdNote.studentName}'s dashboard and sent to ${createdNote.studentEmail}.`
+      'Message Sent!',
+      `Sent to ${createdNote.studentName}'s portal and emailed to ${createdNote.studentEmail}.`
     );
+  };
+
+  const handleStudentSendReply = (appId, replyText) => {
+    const cleanReply = (replyText || '').trim();
+    if (!cleanReply || !currentUser) return;
+
+    const matchedApp =
+      studentApplications.find((a) => a.id === appId) ||
+      studentApplications[0] || {
+        id: appId || 'GENERAL',
+        target_university: 'General Inquiry',
+      };
+
+    const newReply = {
+      id: `REPLY-${Date.now()}`,
+      sender: 'student',
+      appId: matchedApp.id,
+      studentEmail: currentUser.email.toLowerCase(),
+      studentName: currentUser.name,
+      targetUniversity: matchedApp.target_university,
+      docRequirement: '',
+      message: cleanReply,
+      createdAt: new Date().toLocaleString('en-US', {
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      read: true,
+      adminRead: false,
+    };
+
+    const updatedNotes = [...studentNotes, newReply];
+    setStudentNotes(updatedNotes);
+    try {
+      localStorage.setItem(STUDENT_NOTES_KEY, JSON.stringify(updatedNotes));
+    } catch (_) {}
+
+    setStudentReplyInputs((prev) => ({ ...prev, [matchedApp.id]: '', popup: '' }));
+    showToast('Reply Sent', 'Your reply has been sent to the admissions team.');
   };
 
   const handleOpenBellPopup = () => {
     setBellPopupOpen(true);
+    if (!selectedReplyAppId && studentApplications.length > 0) {
+      setSelectedReplyAppId(studentApplications[0].id);
+    }
     if (!currentUser?.email) return;
     const emailLower = currentUser.email.toLowerCase();
-    const hasUnread = studentNotes.some((n) => n.studentEmail === emailLower && !n.read);
+    const hasUnread = studentNotes.some(
+      (n) => n.studentEmail === emailLower && n.sender !== 'student' && !n.read
+    );
     if (hasUnread) {
       const markedRead = studentNotes.map((n) =>
-        n.studentEmail === emailLower ? { ...n, read: true } : n
+        n.studentEmail === emailLower && n.sender !== 'student' ? { ...n, read: true } : n
       );
       setStudentNotes(markedRead);
       try {
@@ -752,7 +814,7 @@ export default function App() {
       showToast("Offer Letter Downloaded", `${link.download} saved.`);
       return;
     }
-    showToast("Offer Pending", "Offer letter file abhi upload nahi hui hai.");
+    showToast("Offer Pending", "Offer letter file has not been uploaded yet.");
   };
 
   const handleUploadOfferLetter = (appId, file) => {
@@ -863,7 +925,9 @@ export default function App() {
         (n) => n.studentEmail && n.studentEmail.toLowerCase() === currentUser.email.toLowerCase()
       )
     : [];
-  const unreadStudentNotesCount = myStudentNotes.filter((n) => !n.read).length;
+  const unreadStudentNotesCount = myStudentNotes.filter(
+    (n) => n.sender !== 'student' && !n.read
+  ).length;
 
   const totalApplicationsCount = applications.length;
   const conditionalOffersCount = applications.filter(
@@ -874,6 +938,9 @@ export default function App() {
   ).length;
   const rejectedApplicationsCount = applications.filter(
     (a) => a.status === 'Rejected'
+  ).length;
+  const unreadAdminRepliesTotal = studentNotes.filter(
+    (n) => n.sender === 'student' && !n.adminRead
   ).length;
 
   const adminCountryCounts = {
@@ -930,6 +997,10 @@ export default function App() {
     ),
   ];
 
+  const modalThreadNotes = noteModalApp
+    ? studentNotes.filter((n) => n.appId === noteModalApp.id)
+    : [];
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col">
       {toast && (
@@ -942,16 +1013,16 @@ export default function App() {
         </div>
       )}
 
-      {/* Student Bell Messages Popup Modal */}
+      {/* Student Bell Messages & Reply Popup Modal (Proper English) */}
       {bellPopupOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+          <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <Bell className="w-5 h-5 text-amber-400" />
                 <div>
-                  <h3 className="font-bold text-base">Messages & Document Requests</h3>
-                  <p className="text-[11px] text-slate-300">Updates from Onshore Admissions Team</p>
+                  <h3 className="font-bold text-base">Messages &amp; Document Requests</h3>
+                  <p className="text-[11px] text-slate-300">Direct conversation with Onshore Admissions Team</p>
                 </div>
               </div>
               <button
@@ -963,69 +1034,126 @@ export default function App() {
               </button>
             </div>
 
-            <div className="p-6 max-h-[70vh] overflow-y-auto space-y-3">
+            <div className="p-6 overflow-y-auto space-y-3 flex-1">
               {myStudentNotes.length === 0 ? (
                 <div className="text-center py-8">
                   <Bell className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                   <p className="text-sm font-semibold text-slate-700">No Messages Yet</p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Jab admissions team koi document requirement ya note bhejegi, toh yahan dikhega.
+                    When the admissions team sends any document requirement or message, it will appear here.
                   </p>
                 </div>
               ) : (
-                myStudentNotes.map((note) => (
-                  <div
-                    key={note.id}
-                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
-                        {note.appId} • {note.targetUniversity}
-                      </span>
-                      <span className="text-[11px] text-slate-400">{note.createdAt}</span>
-                    </div>
-
-                    {note.docRequirement && (
-                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
-                        <p className="text-[11px] font-bold uppercase text-amber-800">
-                          Document Requirement
-                        </p>
-                        <p className="text-xs font-semibold text-slate-900 mt-0.5">
-                          {note.docRequirement}
-                        </p>
+                myStudentNotes.map((note) => {
+                  const isStudentSender = note.sender === 'student';
+                  return (
+                    <div
+                      key={note.id}
+                      className={`p-4 rounded-2xl border space-y-2 ${
+                        isStudentSender
+                          ? 'bg-blue-50/80 border-blue-200 ml-6'
+                          : 'bg-slate-50/90 border-slate-200 mr-6'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded ${
+                            isStudentSender
+                              ? 'bg-blue-700 text-white'
+                              : 'bg-slate-800 text-white'
+                          }`}
+                        >
+                          {isStudentSender ? 'You (Student)' : 'Admissions Team'} • {note.appId}
+                        </span>
+                        <span className="text-[11px] text-slate-400">{note.createdAt}</span>
                       </div>
-                    )}
 
-                    {note.message && (
-                      <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                        {note.message}
-                      </p>
-                    )}
-                  </div>
-                ))
+                      {note.docRequirement && (
+                        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                          <p className="text-[11px] font-bold uppercase text-amber-800">
+                            Document Requirement
+                          </p>
+                          <p className="text-xs font-semibold text-slate-900 mt-0.5">
+                            {note.docRequirement}
+                          </p>
+                        </div>
+                      )}
+
+                      {note.message && (
+                        <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+                          {note.message}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
 
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setBellPopupOpen(false)}
-                className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold"
-              >
-                Close
-              </button>
+            {/* Student Reply Box inside Bell Popup */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-2.5 shrink-0">
+              {studentApplications.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0">
+                    Application:
+                  </label>
+                  <select
+                    value={selectedReplyAppId || studentApplications[0]?.id || ''}
+                    onChange={(e) => setSelectedReplyAppId(e.target.value)}
+                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium"
+                  >
+                    {studentApplications.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.id} — {a.target_university}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Write a reply to the admissions team..."
+                  value={studentReplyInputs.popup || ''}
+                  onChange={(e) =>
+                    setStudentReplyInputs((prev) => ({ ...prev, popup: e.target.value }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleStudentSendReply(
+                        selectedReplyAppId || studentApplications[0]?.id,
+                        studentReplyInputs.popup
+                      );
+                    }
+                  }}
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleStudentSendReply(
+                      selectedReplyAppId || studentApplications[0]?.id,
+                      studentReplyInputs.popup
+                    )
+                  }
+                  className="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" /> Reply
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Admin Add Note Modal */}
+      {/* Admin Message History & Reply Modal */}
       {noteModalApp && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+          <div className="bg-white rounded-3xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
               <div>
-                <h3 className="font-bold text-base">Add Note / Document Requirement</h3>
+                <h3 className="font-bold text-base">Conversation &amp; Document Requests</h3>
                 <p className="text-xs text-slate-300">
                   {noteModalApp.student_name} ({noteModalApp.student_email}) • {noteModalApp.id}
                 </p>
@@ -1039,7 +1167,55 @@ export default function App() {
               </button>
             </div>
 
-            <form onSubmit={handleAdminSendNote} className="p-6 space-y-4">
+            {/* Previous Messages & Student Replies History */}
+            <div className="p-5 bg-slate-50 border-b border-slate-200 overflow-y-auto max-h-64 space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Message History ({modalThreadNotes.length})
+              </p>
+              {modalThreadNotes.length === 0 ? (
+                <p className="text-xs text-slate-500 py-3">
+                  No previous messages or replies for this application yet.
+                </p>
+              ) : (
+                modalThreadNotes.map((item) => {
+                  const isStudent = item.sender === 'student';
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-3 rounded-xl border text-xs space-y-1 ${
+                        isStudent
+                          ? 'bg-emerald-50 border-emerald-200 mr-6'
+                          : 'bg-white border-slate-200 ml-6'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`font-bold px-2 py-0.5 rounded text-[10px] ${
+                            isStudent
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-slate-800 text-white'
+                          }`}
+                        >
+                          {isStudent ? `Student (${item.studentName})` : 'Admin (You)'}
+                        </span>
+                        <span className="text-[10px] text-slate-400">{item.createdAt}</span>
+                      </div>
+                      {item.docRequirement && (
+                        <p className="font-semibold text-amber-800">
+                          Document Requested: {item.docRequirement}
+                        </p>
+                      )}
+                      {item.message && (
+                        <p className="text-slate-800 whitespace-pre-line">{item.message}</p>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Send New Note / Reply Form */}
+            <form onSubmit={handleAdminSendNote} className="p-6 space-y-3.5 shrink-0">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Document Requirement (Optional)
@@ -1049,44 +1225,39 @@ export default function App() {
                   placeholder="e.g. Upload latest Bank Statement, LOR, or Passport Back Page"
                   value={noteForm.docRequirement}
                   onChange={(e) => setNoteForm({ ...noteForm, docRequirement: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Message for Student
+                  New Message / Reply to Student
                 </label>
                 <textarea
-                  rows={4}
+                  rows={3}
                   required
-                  placeholder="Write detailed instructions or message for the student..."
+                  placeholder="Write a message or reply to the student..."
                   value={noteForm.message}
                   onChange={(e) => setNoteForm({ ...noteForm, message: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
                 />
               </div>
 
-              <p className="text-[11px] text-slate-500">
-                Note bhejte hi yeh student ke dashboard (Bell icon + Application card) mein dikhega aur automatic email{' '}
-                <strong className="text-slate-700">{noteModalApp.student_email}</strong> par send ho jayegi.
-              </p>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setNoteModalApp(null)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold"
                 >
-                  Cancel
+                  Close
                 </button>
                 <button
                   type="submit"
                   disabled={sendingNote}
-                  className="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  {sendingNote ? 'Sending...' : 'Send Note & Email'}
+                  {sendingNote ? 'Sending...' : 'Send Reply & Email'}
                 </button>
               </div>
             </form>
@@ -1718,8 +1889,8 @@ export default function App() {
                       <h2 className="text-lg font-bold text-slate-900">Student Profile & Test Details</h2>
                       <p className="text-xs text-slate-500">
                         {profileUpdated
-                          ? 'Profile updated! Ab aap neeche apni application submit kar sakte hain.'
-                          : 'Pehle ye form fill karke Update dabayein, uske baad hi Submit Application active hoga.'}
+                          ? 'Profile updated! You can now submit your application below.'
+                          : 'Please complete this profile form and click Update before submitting your application.'}
                       </p>
                     </div>
                     {profileUpdated && (
@@ -1861,7 +2032,7 @@ export default function App() {
                           <label className="block text-xs font-semibold text-slate-700 mb-1">Other Test Name</label>
                           <input
                             type="text"
-                            placeholder="Test ka naam likhein"
+                            placeholder="Enter test name"
                             value={profileForm.otherTestName}
                             onChange={(e) => setProfileForm({ ...profileForm, otherTestName: e.target.value })}
                             className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
@@ -2193,30 +2364,75 @@ export default function App() {
                               </span>
                             </div>
 
-                            {/* Admin Notes / Document Requests Visible Directly on Application Card */}
-                            {appNotes.length > 0 && (
-                              <div className="pt-3 border-t border-slate-100 space-y-2">
-                                <p className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
-                                  <Bell className="w-3.5 h-3.5 text-amber-600" /> Notes &amp; Document Requirements ({appNotes.length})
-                                </p>
-                                {appNotes.map((note) => (
-                                  <div
-                                    key={note.id}
-                                    className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs space-y-1"
-                                  >
-                                    {note.docRequirement && (
-                                      <p className="font-bold text-amber-900">
-                                        Required Document: {note.docRequirement}
-                                      </p>
-                                    )}
-                                    {note.message && (
-                                      <p className="text-slate-700">{note.message}</p>
-                                    )}
-                                    <p className="text-[10px] text-slate-400">{note.createdAt}</p>
-                                  </div>
-                                ))}
+                            {/* Two-Way Conversation & Reply Box on Application Card */}
+                            <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                              <p className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                                <Bell className="w-3.5 h-3.5 text-amber-600" /> Messages &amp; Document Requirements ({appNotes.length})
+                              </p>
+
+                              {appNotes.length > 0 && (
+                                <div className="space-y-2 max-h-56 overflow-y-auto">
+                                  {appNotes.map((note) => {
+                                    const isStudent = note.sender === 'student';
+                                    return (
+                                      <div
+                                        key={note.id}
+                                        className={`p-3 rounded-xl border text-xs space-y-1 ${
+                                          isStudent
+                                            ? 'bg-blue-50/70 border-blue-200 ml-5'
+                                            : 'bg-amber-50/70 border-amber-200/80 mr-5'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between">
+                                          <span className="font-bold text-[11px] text-slate-800">
+                                            {isStudent ? 'You' : 'Admissions Team'}
+                                          </span>
+                                          <span className="text-[10px] text-slate-400">{note.createdAt}</span>
+                                        </div>
+                                        {note.docRequirement && (
+                                          <p className="font-bold text-amber-900">
+                                            Required Document: {note.docRequirement}
+                                          </p>
+                                        )}
+                                        {note.message && (
+                                          <p className="text-slate-700">{note.message}</p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              <div className="flex items-center gap-2 pt-1">
+                                <input
+                                  type="text"
+                                  placeholder="Reply to admissions team..."
+                                  value={studentReplyInputs[app.id] || ''}
+                                  onChange={(e) =>
+                                    setStudentReplyInputs((prev) => ({
+                                      ...prev,
+                                      [app.id]: e.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleStudentSendReply(app.id, studentReplyInputs[app.id]);
+                                    }
+                                  }}
+                                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleStudentSendReply(app.id, studentReplyInputs[app.id])
+                                  }
+                                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1"
+                                >
+                                  <Send className="w-3 h-3" /> Reply
+                                </button>
                               </div>
-                            )}
+                            </div>
 
                             {app.offer_ready && (
                               <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
@@ -2241,7 +2457,7 @@ export default function App() {
         )}
 
         {activePage === 'admin-portal' && hasAdminSecretLink && (
-          <section className="max-w-7xl mx-auto px-4 py-12">
+          <section className="max-w-7xl mx-auto px-4 py-10">
             {!isAdminUnlocked ? (
               <div className="max-w-md mx-auto bg-white rounded-3xl p-8 border border-slate-200 shadow-lg">
                 <div className="text-center mb-6">
@@ -2265,317 +2481,488 @@ export default function App() {
                 </form>
               </div>
             ) : (
-              <div className="space-y-8">
+              <div className="space-y-6">
+                {/* Top Admin Header Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white p-6 rounded-2xl">
                   <div>
                     <h1 className="text-2xl font-bold">Onshore Admissions — Admin Dashboard</h1>
-                    <p className="text-sm text-slate-300 mt-1">Manage student applications, update status, send notes/document requests, and bulk-upload institutions.</p>
+                    <p className="text-sm text-slate-300 mt-1">
+                      Clean sidebar workspace for overview numbers, applications, notes, and institutions.
+                    </p>
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={fetchApplications} className="px-4 py-2 rounded-xl bg-white/10 text-sm font-semibold">Refresh Data</button>
-                    <button onClick={() => { setIsAdminUnlocked(false); try { localStorage.removeItem(ADMIN_SESSION_KEY); } catch (_) {} }} className="px-4 py-2 rounded-xl bg-red-600 text-sm font-semibold">Lock Admin</button>
+                    <button onClick={fetchApplications} className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold">
+                      Refresh Data
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsAdminUnlocked(false);
+                        try {
+                          localStorage.removeItem(ADMIN_SESSION_KEY);
+                        } catch (_) {}
+                      }}
+                      className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-sm font-semibold"
+                    >
+                      Lock Admin
+                    </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setAdminStatusTab('All')}
-                    className={`p-5 rounded-2xl border text-left transition ${
-                      adminStatusTab === 'All'
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-md'
-                        : 'bg-white text-slate-900 border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <p className={`text-xs font-bold uppercase tracking-wider ${adminStatusTab === 'All' ? 'text-slate-300' : 'text-slate-500'}`}>
-                      Total Applications
+                {/* Admin Sidebar + Main Content Layout */}
+                <div className="grid lg:grid-cols-12 gap-6 items-start">
+                  {/* Left Navigation Sidebar */}
+                  <aside className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-3 space-y-1.5 shadow-sm">
+                    <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Admin Menu
                     </p>
-                    <p className="text-3xl font-extrabold mt-2">{totalApplicationsCount}</p>
-                  </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setAdminStatusTab(adminStatusTab === 'Conditional' ? 'All' : 'Conditional')}
-                    className={`p-5 rounded-2xl border text-left transition ${
-                      adminStatusTab === 'Conditional'
-                        ? 'bg-amber-600 text-white border-amber-600 shadow-md'
-                        : 'bg-white text-slate-900 border-amber-200 hover:bg-amber-50/40'
-                    }`}
-                  >
-                    <p className={`text-xs font-bold uppercase tracking-wider ${adminStatusTab === 'Conditional' ? 'text-amber-100' : 'text-amber-700'}`}>
-                      Total Conditional Offer
-                    </p>
-                    <p className="text-3xl font-extrabold mt-2">{conditionalOffersCount}</p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setAdminStatusTab(adminStatusTab === 'Unconditional' ? 'All' : 'Unconditional')}
-                    className={`p-5 rounded-2xl border text-left transition ${
-                      adminStatusTab === 'Unconditional'
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
-                        : 'bg-white text-slate-900 border-emerald-200 hover:bg-emerald-50/40'
-                    }`}
-                  >
-                    <p className={`text-xs font-bold uppercase tracking-wider ${adminStatusTab === 'Unconditional' ? 'text-emerald-100' : 'text-emerald-700'}`}>
-                      Total Unconditional Offer
-                    </p>
-                    <p className="text-3xl font-extrabold mt-2">{unconditionalOffersCount}</p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setAdminStatusTab(adminStatusTab === 'Rejected' ? 'All' : 'Rejected')}
-                    className={`p-5 rounded-2xl border text-left transition ${
-                      adminStatusTab === 'Rejected'
-                        ? 'bg-red-600 text-white border-red-600 shadow-md'
-                        : 'bg-white text-slate-900 border-red-200 hover:bg-red-50/40'
-                    }`}
-                  >
-                    <p className={`text-xs font-bold uppercase tracking-wider ${adminStatusTab === 'Rejected' ? 'text-red-100' : 'text-red-600'}`}>
-                      Total Rejected
-                    </p>
-                    <p className="text-3xl font-extrabold mt-2">{rejectedApplicationsCount}</p>
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {['All', 'Canada', 'USA', 'Australia', 'UK'].map((country) => (
                     <button
-                      key={country}
                       type="button"
-                      onClick={() => setAdminCountryTab(country)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 border ${
-                        adminCountryTab === country
-                          ? 'bg-blue-700 text-white border-blue-700 shadow-sm'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      onClick={() => setAdminSidebarSection('overview')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'overview'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      <span>{country === 'All' ? 'All Countries' : country}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] ${
-                          adminCountryTab === country
-                            ? 'bg-white/20 text-white'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {adminCountryCounts[country]}
+                      <span className="flex items-center gap-2.5">
+                        <LayoutDashboard className="w-4 h-4" />
+                        Overview (Numbers)
                       </span>
                     </button>
-                  ))}
-                </div>
 
-                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                  <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h2 className="font-bold text-lg text-slate-900">
-                        {adminStatusTab === 'All' ? 'All' : adminStatusTab}{' '}
-                        {adminCountryTab === 'All' ? 'Student Applications' : `${adminCountryTab} Applications`}{' '}
-                        ({filteredAdminApplications.length})
-                      </h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Filter by status card and country tab above, or click Add Note to request documents.
-                      </p>
-                    </div>
-                    <div className="relative w-full sm:w-72">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-                      <input
-                        type="text"
-                        placeholder="Search ID, student, university..."
-                        value={adminSearchQuery}
-                        onChange={(e) => setAdminSearchQuery(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs"
-                      />
-                    </div>
-                  </div>
-                  {filteredAdminApplications.length === 0 ? (
-                    <div className="p-8 text-center text-sm text-slate-500">No matching applications found.</div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
-                            <th className="py-3.5 px-4">Ref ID</th>
-                            <th className="py-3.5 px-4">Student</th>
-                            <th className="py-3.5 px-4">Country</th>
-                            <th className="py-3.5 px-4">Target Institution</th>
-                            <th className="py-3.5 px-4">Update Status</th>
-                            <th className="py-3.5 px-4">Notes &amp; Docs</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 text-sm">
-                          {filteredAdminApplications.map((app) => {
-                            const appNotesCount = studentNotes.filter((n) => n.appId === app.id).length;
-                            return (
-                              <tr key={app.id}>
-                                <td className="py-4 px-4 font-mono font-bold text-blue-700">{app.id}</td>
-                                <td className="py-4 px-4">
-                                  <p className="font-semibold">{app.student_name}</p>
-                                  <p className="text-xs text-slate-500">{app.student_email}</p>
-                                </td>
-                                <td className="py-4 px-4">
-                                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
-                                    {app.current_country || 'N/A'}
-                                  </span>
-                                </td>
-                                <td className="py-4 px-4">
-                                  <p className="font-semibold">{app.target_university}</p>
-                                  <p className="text-xs text-slate-500">{app.course}</p>
-                                </td>
-                                <td className="py-4 px-4">
-                                  <select
-                                    value={app.status}
-                                    onChange={(e) => updateApplicationStatus(app.id, e.target.value)}
-                                    className={`px-3 py-2 rounded-xl border text-xs font-semibold ${
-                                      app.status === 'Rejected'
-                                        ? 'bg-red-50 text-red-700 border-red-300'
-                                        : 'bg-white text-slate-900 border-slate-300'
-                                    }`}
-                                  >
-                                    {STATUS_STEPS.map((st) => (
-                                      <option
-                                        key={st}
-                                        value={st}
-                                        className={st === 'Rejected' ? 'text-red-700 font-semibold bg-red-50' : 'text-slate-900 bg-white'}
-                                      >
-                                        {st}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {(app.status === 'Conditional Offer Issued' || app.status === 'Unconditional Offer Letter Ready') && (
-                                    <div className="mt-2 space-y-1">
-                                      <label className="block text-[11px] font-semibold text-emerald-700">Upload Offer Letter</label>
-                                      <input
-                                        type="file"
-                                        accept=".pdf,.png,.jpg,.jpeg"
-                                        onChange={(e) => handleUploadOfferLetter(app.id, e.target.files?.[0])}
-                                        className="block w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
-                                      />
-                                      {offerLetters?.[app.id]?.fileName && (
-                                        <p className="text-[11px] text-emerald-800 truncate">Uploaded: {offerLetters[app.id].fileName}</p>
-                                      )}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="py-4 px-4">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setNoteModalApp(app);
-                                        setNoteForm({ docRequirement: '', message: '' });
-                                      }}
-                                      className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold text-xs flex items-center gap-1"
-                                    >
-                                      <MessageSquarePlus className="w-3.5 h-3.5" />
-                                      Add Note {appNotesCount > 0 ? `(${appNotesCount})` : ''}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenDocStudentEmail(openDocStudentEmail === app.student_email ? null : app.student_email)}
-                                      className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs"
-                                    >
-                                      Docs
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setAdminSidebarSection('applications')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'applications'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Users className="w-4 h-4" />
+                        Student Applications
+                      </span>
+                      <span className="flex items-center gap-1">
+                        {unreadAdminRepliesTotal > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px]">
+                            {unreadAdminRepliesTotal} reply
+                          </span>
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] ${
+                            adminSidebarSection === 'applications'
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {totalApplicationsCount}
+                        </span>
+                      </span>
+                    </button>
 
-                {openDocStudentEmail && (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-bold text-base text-slate-900">Student Documents: {openDocStudentEmail}</h3>
-                      <button type="button" onClick={() => setOpenDocStudentEmail(null)} className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Close</button>
-                    </div>
-                    {(!studentDocs[openDocStudentEmail] || Object.keys(studentDocs[openDocStudentEmail]).length === 0) ? (
-                      <p className="text-sm text-slate-500">Is student ne abhi koi document upload nahi kiya hai.</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {STUDENT_DOC_SLOTS.map((slot) => {
-                          const item = studentDocs[openDocStudentEmail]?.[slot.id];
-                          return (
-                            <div key={slot.id} className="flex flex-wrap items-center justify-between gap-2 text-sm py-2 px-3 rounded-xl border border-slate-100 bg-slate-50/50">
-                              <div>
-                                <span className="font-medium text-slate-800">{slot.label}</span>
-                                <span className="text-xs text-slate-500 ml-1">({slot.required ? 'Mandatory' : 'Optional'})</span>
-                                <span className="text-slate-600 ml-2">{item ? item.fileName : 'Pending'}</span>
-                              </div>
-                              {item?.dataUrl && (
-                                <a href={item.dataUrl} download={item.fileName || `${slot.id}.pdf`} className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Download</a>
-                              )}
-                            </div>
-                          );
-                        })}
+                    <button
+                      type="button"
+                      onClick={() => setAdminSidebarSection('institutions')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'institutions'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Building2 className="w-4 h-4" />
+                        Bulk Upload Institutions
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setAdminSidebarSection('guides')}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition ${
+                        adminSidebarSection === 'guides'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Plus className="w-4 h-4" />
+                        Publish Guide
+                      </span>
+                    </button>
+                  </aside>
+
+                  {/* Right Content Pane */}
+                  <div className="lg:col-span-9 space-y-6">
+                    {/* SECTION 1: OVERVIEW (ONLY NUMBERS ON MAIN PAGE) */}
+                    {adminSidebarSection === 'overview' && (
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminStatusTab('All');
+                              setAdminSidebarSection('applications');
+                            }}
+                            className="p-6 rounded-2xl bg-white border border-slate-200 hover:border-slate-400 text-left shadow-sm transition"
+                          >
+                            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                              Total Applications
+                            </p>
+                            <p className="text-4xl font-extrabold text-slate-900 mt-2">
+                              {totalApplicationsCount}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminStatusTab('Conditional');
+                              setAdminSidebarSection('applications');
+                            }}
+                            className="p-6 rounded-2xl bg-white border border-amber-200 hover:bg-amber-50/40 text-left shadow-sm transition"
+                          >
+                            <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                              Conditional Offer
+                            </p>
+                            <p className="text-4xl font-extrabold text-amber-700 mt-2">
+                              {conditionalOffersCount}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminStatusTab('Unconditional');
+                              setAdminSidebarSection('applications');
+                            }}
+                            className="p-6 rounded-2xl bg-white border border-emerald-200 hover:bg-emerald-50/40 text-left shadow-sm transition"
+                          >
+                            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                              Unconditional Offer
+                            </p>
+                            <p className="text-4xl font-extrabold text-emerald-700 mt-2">
+                              {unconditionalOffersCount}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminStatusTab('Rejected');
+                              setAdminSidebarSection('applications');
+                            }}
+                            className="p-6 rounded-2xl bg-white border border-red-200 hover:bg-red-50/40 text-left shadow-sm transition"
+                          >
+                            <p className="text-xs font-bold uppercase tracking-wider text-red-600">
+                              Total Rejected
+                            </p>
+                            <p className="text-4xl font-extrabold text-red-600 mt-2">
+                              {rejectedApplicationsCount}
+                            </p>
+                          </button>
+                        </div>
+
+                        {/* Country-Wise Application Numbers */}
+                        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">
+                            Applications by Country
+                          </h2>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                            {['Canada', 'USA', 'Australia', 'UK'].map((country) => (
+                              <button
+                                key={country}
+                                type="button"
+                                onClick={() => {
+                                  setAdminCountryTab(country);
+                                  setAdminStatusTab('All');
+                                  setAdminSidebarSection('applications');
+                                }}
+                                className="p-4 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 text-left transition"
+                              >
+                                <p className="text-xs font-bold text-blue-700">{country}</p>
+                                <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                                  {adminCountryCounts[country]}
+                                </p>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     )}
-                  </div>
-                )}
 
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div className="bg-white rounded-2xl p-6 border border-slate-200">
-                    <h2 className="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
-                      <Building2 className="w-5 h-5 text-blue-700" /> Bulk Upload Universities / Colleges (JSON)
-                    </h2>
-                    <p className="text-xs text-slate-500 mb-4">
-                      Paste JSON array with name, type (University/College), country, city, eligibility, and courses.
-                    </p>
-                    <form onSubmit={handleBulkImportInstitutions} className="space-y-3">
-                      <textarea
-                        rows={5}
-                        required
-                        placeholder='[{"name":"New College","type":"College","country":"Canada","city":"Toronto, ON","eligibility":"Min 60%, valid Study Permit","courses":["Cloud Computing","Cybersecurity"]}]'
-                        value={bulkJsonInput}
-                        onChange={(e) => setBulkJsonInput(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
-                      />
-                      <button type="submit" className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">
-                        Import Bulk Institutions
-                      </button>
-                    </form>
-                  </div>
+                    {/* SECTION 2: STUDENT APPLICATIONS TABLE */}
+                    {adminSidebarSection === 'applications' && (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {['All', 'Conditional', 'Unconditional', 'Rejected'].map((stTab) => (
+                            <button
+                              key={stTab}
+                              type="button"
+                              onClick={() => setAdminStatusTab(stTab)}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                                adminStatusTab === stTab
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                              }`}
+                            >
+                              {stTab === 'All' ? 'All Statuses' : stTab}
+                            </button>
+                          ))}
 
-                  <div className="bg-white rounded-2xl p-6 border border-slate-200">
-                    <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                      <Plus className="w-5 h-5 text-blue-700" /> Publish New Guide
-                    </h2>
-                    <form onSubmit={handlePublishBlog} className="space-y-3">
-                      <input
-                        type="text"
-                        required
-                        placeholder="Article Title"
-                        value={newBlog.title}
-                        onChange={(e) => setNewBlog({ ...newBlog, title: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                      />
-                      <select
-                        value={newBlog.category}
-                        onChange={(e) => setNewBlog({ ...newBlog, category: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                      >
-                        <option value="Canada Onshore">Canada Onshore</option>
-                        <option value="USA Onshore">USA Onshore</option>
-                        <option value="Australia Onshore">Australia Onshore</option>
-                        <option value="UK Onshore">UK Onshore</option>
-                      </select>
-                      <textarea
-                        rows={3}
-                        required
-                        placeholder="Write full guide content..."
-                        value={newBlog.content}
-                        onChange={(e) => setNewBlog({ ...newBlog, content: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                      />
-                      <button type="submit" className="px-5 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">
-                        Publish Article
-                      </button>
-                    </form>
+                          <span className="text-slate-300 mx-1">|</span>
+
+                          {['All', 'Canada', 'USA', 'Australia', 'UK'].map((country) => (
+                            <button
+                              key={country}
+                              type="button"
+                              onClick={() => setAdminCountryTab(country)}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border ${
+                                adminCountryTab === country
+                                  ? 'bg-blue-700 text-white border-blue-700'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span>{country === 'All' ? 'All Countries' : country}</span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                                  adminCountryTab === country
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-slate-100 text-slate-600'
+                                }`}
+                              >
+                                {adminCountryCounts[country]}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                          <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                              <h2 className="font-bold text-lg text-slate-900">
+                                {adminStatusTab === 'All' ? 'All' : adminStatusTab}{' '}
+                                {adminCountryTab === 'All' ? 'Student Applications' : `${adminCountryTab} Applications`}{' '}
+                                ({filteredAdminApplications.length})
+                              </h2>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Click Notes &amp; Reply to view previous messages, read student replies, or send a new note.
+                              </p>
+                            </div>
+                            <div className="relative w-full sm:w-72">
+                              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+                              <input
+                                type="text"
+                                placeholder="Search ID, student, university..."
+                                value={adminSearchQuery}
+                                onChange={(e) => setAdminSearchQuery(e.target.value)}
+                                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          {filteredAdminApplications.length === 0 ? (
+                            <div className="p-8 text-center text-sm text-slate-500">No matching applications found.</div>
+                          ) : (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse">
+                                <thead>
+                                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase">
+                                    <th className="py-3.5 px-4">Ref ID</th>
+                                    <th className="py-3.5 px-4">Student</th>
+                                    <th className="py-3.5 px-4">Country</th>
+                                    <th className="py-3.5 px-4">Target Institution</th>
+                                    <th className="py-3.5 px-4">Update Status</th>
+                                    <th className="py-3.5 px-4">Notes &amp; Docs</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 text-sm">
+                                  {filteredAdminApplications.map((app) => {
+                                    const threadForApp = studentNotes.filter((n) => n.appId === app.id);
+                                    const unreadReplyCount = threadForApp.filter(
+                                      (n) => n.sender === 'student' && !n.adminRead
+                                    ).length;
+                                    return (
+                                      <tr key={app.id}>
+                                        <td className="py-4 px-4 font-mono font-bold text-blue-700">{app.id}</td>
+                                        <td className="py-4 px-4">
+                                          <p className="font-semibold">{app.student_name}</p>
+                                          <p className="text-xs text-slate-500">{app.student_email}</p>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+                                            {app.current_country || 'N/A'}
+                                          </span>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <p className="font-semibold">{app.target_university}</p>
+                                          <p className="text-xs text-slate-500">{app.course}</p>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <select
+                                            value={app.status}
+                                            onChange={(e) => updateApplicationStatus(app.id, e.target.value)}
+                                            className={`px-3 py-2 rounded-xl border text-xs font-semibold ${
+                                              app.status === 'Rejected'
+                                                ? 'bg-red-50 text-red-700 border-red-300'
+                                                : 'bg-white text-slate-900 border-slate-300'
+                                            }`}
+                                          >
+                                            {STATUS_STEPS.map((st) => (
+                                              <option
+                                                key={st}
+                                                value={st}
+                                                className={st === 'Rejected' ? 'text-red-700 font-semibold bg-red-50' : 'text-slate-900 bg-white'}
+                                              >
+                                                {st}
+                                              </option>
+                                            ))}
+                                          </select>
+                                          {(app.status === 'Conditional Offer Issued' || app.status === 'Unconditional Offer Letter Ready') && (
+                                            <div className="mt-2 space-y-1">
+                                              <label className="block text-[11px] font-semibold text-emerald-700">Upload Offer Letter</label>
+                                              <input
+                                                type="file"
+                                                accept=".pdf,.png,.jpg,.jpeg"
+                                                onChange={(e) => handleUploadOfferLetter(app.id, e.target.files?.[0])}
+                                                className="block w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
+                                              />
+                                              {offerLetters?.[app.id]?.fileName && (
+                                                <p className="text-[11px] text-emerald-800 truncate">Uploaded: {offerLetters[app.id].fileName}</p>
+                                              )}
+                                            </div>
+                                          )}
+                                        </td>
+                                        <td className="py-4 px-4">
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                              type="button"
+                                              onClick={() => handleOpenAdminNoteModal(app)}
+                                              className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold text-xs flex items-center gap-1"
+                                            >
+                                              <MessageSquarePlus className="w-3.5 h-3.5" />
+                                              Notes &amp; Reply {threadForApp.length > 0 ? `(${threadForApp.length})` : ''}
+                                              {unreadReplyCount > 0 && (
+                                                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px]">
+                                                  New
+                                                </span>
+                                              )}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => setOpenDocStudentEmail(openDocStudentEmail === app.student_email ? null : app.student_email)}
+                                              className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs"
+                                            >
+                                              Docs
+                                            </button>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+
+                        {openDocStudentEmail && (
+                          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="font-bold text-base text-slate-900">Student Documents: {openDocStudentEmail}</h3>
+                              <button type="button" onClick={() => setOpenDocStudentEmail(null)} className="px-3 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Close</button>
+                            </div>
+                            {(!studentDocs[openDocStudentEmail] || Object.keys(studentDocs[openDocStudentEmail]).length === 0) ? (
+                              <p className="text-sm text-slate-500">This student has not uploaded any documents yet.</p>
+                            ) : (
+                              <div className="space-y-2">
+                                {STUDENT_DOC_SLOTS.map((slot) => {
+                                  const item = studentDocs[openDocStudentEmail]?.[slot.id];
+                                  return (
+                                    <div key={slot.id} className="flex flex-wrap items-center justify-between gap-2 text-sm py-2 px-3 rounded-xl border border-slate-100 bg-slate-50/50">
+                                      <div>
+                                        <span className="font-medium text-slate-800">{slot.label}</span>
+                                        <span className="text-xs text-slate-500 ml-1">({slot.required ? 'Mandatory' : 'Optional'})</span>
+                                        <span className="text-slate-600 ml-2">{item ? item.fileName : 'Pending'}</span>
+                                      </div>
+                                      {item?.dataUrl && (
+                                        <a href={item.dataUrl} download={item.fileName || `${slot.id}.pdf`} className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Download</a>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* SECTION 3: BULK UPLOAD INSTITUTIONS */}
+                    {adminSidebarSection === 'institutions' && (
+                      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                        <h2 className="text-lg font-bold text-slate-900 mb-2 flex items-center gap-2">
+                          <Building2 className="w-5 h-5 text-blue-700" /> Bulk Upload Universities / Colleges (JSON)
+                        </h2>
+                        <p className="text-xs text-slate-500 mb-4">
+                          Paste JSON array with name, type (University/College), country, city, eligibility, and courses.
+                        </p>
+                        <form onSubmit={handleBulkImportInstitutions} className="space-y-3">
+                          <textarea
+                            rows={7}
+                            required
+                            placeholder='[{"name":"New College","type":"College","country":"Canada","city":"Toronto, ON","eligibility":"Min 60%, valid Study Permit","courses":["Cloud Computing","Cybersecurity"]}]'
+                            value={bulkJsonInput}
+                            onChange={(e) => setBulkJsonInput(e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
+                          />
+                          <button type="submit" className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">
+                            Import Bulk Institutions
+                          </button>
+                        </form>
+                      </div>
+                    )}
+
+                    {/* SECTION 4: PUBLISH NEW GUIDE */}
+                    {adminSidebarSection === 'guides' && (
+                      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                        <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                          <Plus className="w-5 h-5 text-blue-700" /> Publish New Guide
+                        </h2>
+                        <form onSubmit={handlePublishBlog} className="space-y-3">
+                          <input
+                            type="text"
+                            required
+                            placeholder="Article Title"
+                            value={newBlog.title}
+                            onChange={(e) => setNewBlog({ ...newBlog, title: e.target.value })}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                          />
+                          <select
+                            value={newBlog.category}
+                            onChange={(e) => setNewBlog({ ...newBlog, category: e.target.value })}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                          >
+                            <option value="Canada Onshore">Canada Onshore</option>
+                            <option value="USA Onshore">USA Onshore</option>
+                            <option value="Australia Onshore">Australia Onshore</option>
+                            <option value="UK Onshore">UK Onshore</option>
+                          </select>
+                          <textarea
+                            rows={5}
+                            required
+                            placeholder="Write full guide content..."
+                            value={newBlog.content}
+                            onChange={(e) => setNewBlog({ ...newBlog, content: e.target.value })}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                          />
+                          <button type="submit" className="px-5 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold">
+                            Publish Article
+                          </button>
+                        </form>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
