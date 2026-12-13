@@ -57,7 +57,8 @@ const STATUS_STEPS = [
   'Submitted to University Admissions',
   'Under Institutional Review',
   'Conditional Offer Issued',
-  'Unconditional Offer Letter Ready'
+  'Unconditional Offer Letter Ready',
+  'Rejected'
 ];
 
 export default function App() {
@@ -83,6 +84,8 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [adminStatusTab, setAdminStatusTab] = useState('All');
+  const [adminSearchQuery, setAdminSearchQuery] = useState('');
   const [openDocStudentEmail, setOpenDocStudentEmail] = useState(null);
   const [offerLetters, setOfferLetters] = useState(() => {
     try {
@@ -691,6 +694,37 @@ export default function App() {
         (a) => a.student_email && a.student_email.toLowerCase() === currentUser.email.toLowerCase()
       )
     : [];
+
+  const totalApplicationsCount = applications.length;
+  const conditionalOffersCount = applications.filter(
+    (a) => a.status === 'Conditional Offer Issued'
+  ).length;
+  const unconditionalOffersCount = applications.filter(
+    (a) => a.status === 'Unconditional Offer Letter Ready'
+  ).length;
+  const rejectedApplicationsCount = applications.filter(
+    (a) => a.status === 'Rejected'
+  ).length;
+
+  const filteredAdminApplications = applications.filter((app) => {
+    const matchesTab =
+      adminStatusTab === 'All' ||
+      (adminStatusTab === 'Conditional' && app.status === 'Conditional Offer Issued') ||
+      (adminStatusTab === 'Unconditional' && app.status === 'Unconditional Offer Letter Ready') ||
+      (adminStatusTab === 'Rejected' && app.status === 'Rejected');
+
+    const q = adminSearchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      (app.id || '').toLowerCase().includes(q) ||
+      (app.student_name || '').toLowerCase().includes(q) ||
+      (app.student_email || '').toLowerCase().includes(q) ||
+      (app.target_university || '').toLowerCase().includes(q) ||
+      (app.course || '').toLowerCase().includes(q) ||
+      (app.status || '').toLowerCase().includes(q);
+
+    return matchesTab && matchesSearch;
+  });
 
   const countryFilteredInstitutions = universities.filter(
     (u) => u.country === appForm.currentCountry
@@ -1684,7 +1718,13 @@ export default function App() {
                               <h3 className="text-lg font-bold text-slate-900 mt-2">{app.target_university}</h3>
                               <p className="text-sm text-slate-600">{app.course} • {app.intake}</p>
                             </div>
-                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5">
+                            <span
+                              className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${
+                                app.status === 'Rejected'
+                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
                               <Clock className="w-3.5 h-3.5" /> {app.status}
                             </span>
                           </div>
@@ -1746,12 +1786,93 @@ export default function App() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setAdminStatusTab('All')}
+                    className={`p-5 rounded-2xl border text-left transition ${
+                      adminStatusTab === 'All'
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-md'
+                        : 'bg-white text-slate-900 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <p className={`text-xs font-bold uppercase tracking-wider ${adminStatusTab === 'All' ? 'text-slate-300' : 'text-slate-500'}`}>
+                      Total Applications
+                    </p>
+                    <p className="text-3xl font-extrabold mt-2">{totalApplicationsCount}</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAdminStatusTab(adminStatusTab === 'Conditional' ? 'All' : 'Conditional')}
+                    className={`p-5 rounded-2xl border text-left transition ${
+                      adminStatusTab === 'Conditional'
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-md'
+                        : 'bg-white text-slate-900 border-amber-200 hover:bg-amber-50/40'
+                    }`}
+                  >
+                    <p className={`text-xs font-bold uppercase tracking-wider ${adminStatusTab === 'Conditional' ? 'text-amber-100' : 'text-amber-700'}`}>
+                      Total Conditional Offer
+                    </p>
+                    <p className="text-3xl font-extrabold mt-2">{conditionalOffersCount}</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAdminStatusTab(adminStatusTab === 'Unconditional' ? 'All' : 'Unconditional')}
+                    className={`p-5 rounded-2xl border text-left transition ${
+                      adminStatusTab === 'Unconditional'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
+                        : 'bg-white text-slate-900 border-emerald-200 hover:bg-emerald-50/40'
+                    }`}
+                  >
+                    <p className={`text-xs font-bold uppercase tracking-wider ${adminStatusTab === 'Unconditional' ? 'text-emerald-100' : 'text-emerald-700'}`}>
+                      Total Unconditional Offer
+                    </p>
+                    <p className="text-3xl font-extrabold mt-2">{unconditionalOffersCount}</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAdminStatusTab(adminStatusTab === 'Rejected' ? 'All' : 'Rejected')}
+                    className={`p-5 rounded-2xl border text-left transition ${
+                      adminStatusTab === 'Rejected'
+                        ? 'bg-red-600 text-white border-red-600 shadow-md'
+                        : 'bg-white text-slate-900 border-red-200 hover:bg-red-50/40'
+                    }`}
+                  >
+                    <p className={`text-xs font-bold uppercase tracking-wider ${adminStatusTab === 'Rejected' ? 'text-red-100' : 'text-red-600'}`}>
+                      Total Rejected
+                    </p>
+                    <p className="text-3xl font-extrabold mt-2">{rejectedApplicationsCount}</p>
+                  </button>
+                </div>
+
                 <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                  <div className="p-6 border-b border-slate-200">
-                    <h2 className="font-bold text-lg text-slate-900">All Student Applications ({applications.length})</h2>
+                  <div className="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-bold text-lg text-slate-900">
+                        {adminStatusTab === 'All'
+                          ? `All Student Applications (${filteredAdminApplications.length})`
+                          : `${adminStatusTab} Applications (${filteredAdminApplications.length})`}
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Click any summary card above to filter applications quickly.
+                      </p>
+                    </div>
+                    <div className="relative w-full sm:w-72">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+                      <input
+                        type="text"
+                        placeholder="Search ID, student, university..."
+                        value={adminSearchQuery}
+                        onChange={(e) => setAdminSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs"
+                      />
+                    </div>
                   </div>
-                  {applications.length === 0 ? (
-                    <div className="p-8 text-center text-sm text-slate-500">No applications yet.</div>
+                  {filteredAdminApplications.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-slate-500">No matching applications found.</div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
@@ -1765,7 +1886,7 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-sm">
-                          {applications.map((app) => (
+                          {filteredAdminApplications.map((app) => (
                             <tr key={app.id}>
                               <td className="py-4 px-4 font-mono font-bold text-blue-700">{app.id}</td>
                               <td className="py-4 px-4">
@@ -1780,10 +1901,20 @@ export default function App() {
                                 <select
                                   value={app.status}
                                   onChange={(e) => updateApplicationStatus(app.id, e.target.value)}
-                                  className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                                  className={`px-3 py-2 rounded-xl border text-xs font-semibold ${
+                                    app.status === 'Rejected'
+                                      ? 'bg-red-50 text-red-700 border-red-300'
+                                      : 'bg-white text-slate-900 border-slate-300'
+                                  }`}
                                 >
                                   {STATUS_STEPS.map((st) => (
-                                    <option key={st} value={st}>{st}</option>
+                                    <option
+                                      key={st}
+                                      value={st}
+                                      className={st === 'Rejected' ? 'text-red-700 font-semibold bg-red-50' : 'text-slate-900 bg-white'}
+                                    >
+                                      {st}
+                                    </option>
                                   ))}
                                 </select>
                                 {(app.status === 'Conditional Offer Issued' || app.status === 'Unconditional Offer Letter Ready') && (
