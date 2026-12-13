@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { UNIVERSITIES_DATA } from './universitiesData';
 
-const SUPABASE_URL = "https://theonshoreadmissions.com/supabase";
+const SUPABASE_URL = "https://ikuagovkynpbjyieeaox.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlrdWFnb3ZreW5wYmp5aWVlYW94Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDkwMjMsImV4cCI6MjExMTQyNTAyM30.paEKUE1aYv44RoTK_su087Fzy1eIO9lRRBl8z0lxpjc";
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -407,11 +407,16 @@ export default function App() {
       return;
     }
 
+    const examLabel =
+      profileForm.englishExamType === 'Other'
+        ? profileForm.otherTestName || 'Other'
+        : profileForm.englishExamType;
+
     const newApp = {
       id: `OA-${Math.floor(100000 + Math.random() * 900000)}`,
       student_name: currentUser.name,
       student_email: currentUser.email,
-      phone: currentUser.phone || '',
+      phone: currentUser.phone || profileForm.altPhone || '',
       current_country: appForm.currentCountry,
       current_institution: appForm.currentInstitution || 'Current Onshore Institution',
       target_university: appForm.targetUniversity,
@@ -424,7 +429,24 @@ export default function App() {
         appForm.transcriptFile || 'Academic_Transcripts.pdf',
         appForm.visaFile || 'Current_Study_Permit_Visa.pdf'
       ],
-      offer_ready: false
+      offer_ready: false,
+      full_name_passport: profileForm.fullNamePassport,
+      alt_phone: profileForm.altPhone,
+      current_address: profileForm.currentAddress,
+      permanent_address: profileForm.permanentAddress,
+      passport_number: profileForm.passportNumber,
+      passport_expiry: profileForm.passportExpiry,
+      any_refusal: profileForm.anyRefusal,
+      refusal_letter: profileForm.anyRefusal === 'Yes' ? profileForm.refusalLetter : '',
+      english_exam_type: examLabel,
+      english_exam_date: profileForm.englishExamDate || null,
+      overall_score: profileForm.overallScore,
+      reading_score: profileForm.readingScore,
+      listening_score: profileForm.listeningScore,
+      writing_score: profileForm.writingScore,
+      speaking_score: profileForm.speakingScore,
+      other_details: profileForm.otherDetails,
+      profile_updated: profileUpdated,
     };
 
     try {
@@ -442,7 +464,6 @@ export default function App() {
         localStorage.setItem(BACKUP_APPS_KEY, JSON.stringify([backupApp, ...existingBackup]));
       } catch (_) {}
       setApplications((prev) => [backupApp, ...prev]);
-      showToast('Application Submitted!', `Reference ID ${newApp.id} saved successfully.`);
       showToast('DB Sync Note', err?.message || 'Saved locally (check Supabase table/RLS).');
     }
 
