@@ -1143,11 +1143,19 @@ export default function App() {
                 const isCourseCard = Boolean(item.courseName);
                 const ukIntakes = ['Jan 2027', 'May 2027', 'Sep 2027', 'Jan 2028', 'May 2028', 'Sep 2028'];
                 const intakesDisplay =
-                  item.country === 'UK'
+                  item.intakes ||
+                  (item.country === 'UK'
                     ? (item.intakeMonths || ['Jan', 'May', 'Sep'])
                         .map((m) => ukIntakes.find((slot) => slot.startsWith(m)) || m)
                         .join(' / ')
-                    : item.intake;
+                    : item.intake);
+
+                const depositLabel =
+                  item.country === 'UK'
+                    ? 'Min. Deposit for CAS:'
+                    : item.country === 'Australia'
+                    ? 'Min. Deposit for CoE:'
+                    : 'Min. Tuition Deposit:';
 
                 return (
                   <div
@@ -1182,10 +1190,19 @@ export default function App() {
                           <div className="mt-4 space-y-1.5 text-xs text-slate-600 border-t border-slate-100 pt-3">
                             <p><strong className="text-slate-800">Location:</strong> {item.location}</p>
                             <p><strong className="text-slate-800">Tuition Fees / Year ({item.currency || 'GBP'}):</strong> {item.tuitionFeePerYear}</p>
-                            <p><strong className="text-slate-800">Min. Deposit for CAS:</strong> {item.minDepositForCAS}</p>
+                            <p>
+                              <strong className="text-slate-800">Application Fees:</strong>{' '}
+                              <span className={String(item.applicationFee || '').includes('0') ? 'text-emerald-700 font-semibold' : 'text-slate-700'}>
+                                {item.applicationFee || (item.country === 'UK' || item.country === 'Australia' ? '0 (No Application Fee)' : 'Check Portal')}
+                              </span>
+                            </p>
+                            <p><strong className="text-slate-800">{depositLabel}</strong> {item.minDeposit || item.minDepositForCAS}</p>
                             <p><strong className="text-slate-800">Duration:</strong> {item.duration}</p>
                             <p><strong className="text-slate-800">Upcoming Intakes:</strong> {intakesDisplay}</p>
                             <p><strong className="text-slate-800">English Requirement:</strong> {item.englishRequirement || 'Waiver'}</p>
+                            {item.eligibility && (
+                              <p><strong className="text-slate-800">Onshore Eligibility:</strong> {item.eligibility}</p>
+                            )}
                           </div>
                         </>
                       ) : (
