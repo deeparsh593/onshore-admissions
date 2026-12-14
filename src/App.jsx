@@ -258,6 +258,55 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+  useEffect(() => {
+    async function syncFromSupabase() {
+      try {
+        const { data: empRows } = await supabase.from('employees').select('*');
+        if (empRows && empRows.length > 0 && typeof setEmployees === 'function') {
+          const mappedEmps = empRows.map((r) => ({
+            empId: r.emp_id,
+            name: r.name,
+            phone: r.phone || '',
+            email: r.email,
+            country: r.country || '',
+            password: r.password,
+            active: r.active !== false,
+            createdAt: r.created_at || '',
+          }));
+          setEmployees((prev) => {
+            const existingIds = new Set(prev.map((e) => e.empId));
+            return [...prev, ...mappedEmps.filter((e) => !existingIds.has(e.empId))];
+          });
+        }
+
+        const { data: appRows } = await supabase.from('applications').select('*');
+        if (appRows && appRows.length > 0 && typeof setApplications === 'function') {
+          const mappedApps = appRows.map((a) => ({
+            id: a.id,
+            studentName: a.student_name,
+            studentEmail: a.student_email,
+            currentCountry: a.current_country || '',
+            targetUniversity: a.target_university || '',
+            course: a.course || '',
+            intake: a.intake || '',
+            status: a.status || 'Application Submitted',
+            offerReady: Boolean(a.offer_ready),
+            assignedEmpId: a.assigned_emp_id || '',
+            profile: a.profile || {},
+            createdAt: a.created_at || '',
+          }));
+          setApplications((prev) => {
+            const existingIds = new Set(prev.map((x) => x.id));
+            return [...prev, ...mappedApps.filter((x) => !existingIds.has(x.id))];
+          });
+        }
+      } catch (err) {
+        console.error('Supabase sync error:', err);
+      }
+    }
+
+    syncFromSupabase();
+  }, []);
 
   const navigate = (page) => {
     setPortalMode('public');
