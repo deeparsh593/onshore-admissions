@@ -779,24 +779,7 @@ export default function App() {
     });
     showToast('Employee Login Created', `${created.name} (${created.empId}) can now log in.`);
   };
-  supabase
-      .from('employees')
-      .insert([
-        {
-          emp_id: created.empId,
-          name: created.name,
-          phone: created.phone || '',
-          email: created.email,
-          country: created.country || '',
-          password: created.password,
-          active: created.active !== false,
-        },
-      ])
-      .then(({ error }) => {
-        if (error) {
-          console.error('Supabase employee insert error:', error);
-        }
-      });
+ 
 
   const handleToggleEmployeeStatus = (empId) => {
     setEmployees((prev) =>
