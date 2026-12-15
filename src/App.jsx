@@ -49,6 +49,7 @@ const EMPLOYEES_STORAGE_KEY = 'onshore_employees_v1';
 const ASSIGNMENTS_STORAGE_KEY = 'onshore_app_assignments_v1';
 const EMP_SESSION_KEY = 'onshore_logged_in_employee_v1';
 const EMP_ADMIN_NOTES_KEY = 'onshore_employee_admin_notes_v1';
+const STUDENT_NOTES_STORAGE_KEY = 'onshore_student_notes_v1';
 
 const ADMIN_SESSION_KEY = 'onshore_admin_unlocked_v1';
 const ADMIN_PASSCODE = 'ONSHORE2026';
@@ -133,6 +134,7 @@ const INITIAL_APPLICATIONS = [
     student_name: 'Rohan Sharma',
     student_email: 'rohan.student@example.com',
     current_country: 'Canada',
+    current_institution: 'Seneca College',
     target_university: 'Fanshawe College - London',
     course: 'College Diploma - Business - Supply Chain and Operations (BLS3)',
     intake: 'Jan / Spring 2027',
@@ -164,6 +166,7 @@ const INITIAL_APPLICATIONS = [
     student_name: 'Simranjeet Kaur',
     student_email: 'simran.student@example.com',
     current_country: 'UK',
+    current_institution: 'Manchester Met',
     target_university: 'Regent College London',
     course: 'MSc International Business Management',
     intake: 'Jan / Spring 2027',
@@ -370,32 +373,81 @@ export default function App() {
       setProfileForm((prev) => ({
         ...prev,
         fullNamePassport: currentUser.name || prev.fullNamePassport,
+        altPhone: currentUser.phone || prev.altPhone,
       }));
       setProfileUpdated(false);
     }
   }, [currentUser]);
 
-  const handleAuthSubmit = (e) => {
+  const saveStudentSignupRecord = async (userObj, mode) => {
+    const signupPayload = {
+      full_name: userObj.name || '',
+      email: userObj.email || '',
+      phone: userObj.phone || '',
+      country: userObj.country || '',
+      signup_mode: mode,
+    };
+
+    try {
+      const { error } = await supabase.from('student_signups').insert([signupPayload]);
+      if (error) {
+        await supabase.from('student_signups').insert([
+          {
+            full_name: signupPayload.full_name,
+            email: signupPayload.email,
+            phone: signupPayload.phone,
+            country: signupPayload.country,
+          },
+        ]);
+      }
+    } catch (err) {
+      console.error('Student signup record error:', err);
+    }
+  };
+
+  const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthLoading(true);
-    setTimeout(() => {
-      const userObj = {
-        name:
-          authMode === 'signup'
-            ? authForm.name.trim() || 'Student'
-            : authForm.email.split('@')[0] || 'Student',
-        email: authForm.email.trim().toLowerCase(),
-        phone: authForm.phone || '',
-        country: authForm.country || 'Canada',
-      };
-      setCurrentUser(userObj);
-      safeWriteJson('onshore_current_user_v1', userObj);
-      setAuthLoading(false);
-      showToast(
-        authMode === 'signup' ? 'Account Created' : 'Signed In',
-        `Welcome, ${userObj.name}`
-      );
-    }, 250);
+    const cleanEmail = authForm.email.trim().toLowerCase();
+    const derivedName =
+      authMode === 'signup'
+        ? authForm.name.trim() || 'Student'
+        : cleanEmail.split('@')[0] || 'Student';
+
+    const userObj = {
+      name: derivedName,
+      email: cleanEmail,
+      phone: (authForm.phone || '').trim(),
+      country: authForm.country || 'Canada',
+    };
+
+    try {
+      if (authMode === 'signup' && authForm.password) {
+        await supabase.auth.signUp({
+          email: cleanEmail,
+          password: authForm.password,
+          options: {
+            data: {
+              full_name: userObj.name,
+              phone: userObj.phone,
+              country: userObj.country,
+            },
+          },
+        });
+      }
+    } catch (_) {}
+
+    if (authMode === 'signup') {
+      await saveStudentSignupRecord(userObj, 'signup');
+    }
+
+    setCurrentUser(userObj);
+    safeWriteJson('onshore_current_user_v1', userObj);
+    setAuthLoading(false);
+    showToast(
+      authMode === 'signup' ? 'Account Created' : 'Signed In',
+      `Welcome, ${userObj.name}`
+    );
   };
 
   const handleLogout = () => {
@@ -460,6 +512,37 @@ export default function App() {
     safeWriteJson(ASSIGNMENTS_STORAGE_KEY, appAssignments);
   }, [appAssignments]);
 
+  // ==================== STUDENT <-> ADMIN/EMPLOYEE NOTES ====================
+  const [studentNotes, setStudentNotes] = useState(() =>
+    safeReadJson(STUDENT_NOTES_STORAGE_KEY, [
+      {
+        id: 'note-init-1',
+        appId: 'APP-1001',
+        studentEmail: 'rohan.student@example.com',
+        sender: 'admin',
+        senderLabel: 'Admissions Team',
+        docRequirement: 'Current Study Permit Copy',
+        message: 'Please ensure your valid study permit copy is uploaded for onshore transfer review.',
+        createdAt: '2026-12-03 10:15 AM',
+        studentRead: false,
+        adminRead: true,
+      },
+    ])
+  );
+
+  useEffect(() => {
+    safeWriteJson(STUDENT_NOTES_STORAGE_KEY, studentNotes);
+  }, [studentNotes]);
+
+  // Admin <-> Employee instruction notes
+  const [empAdminNotes, setEmpAdminNotes] = useState(() =>
+    safeReadJson(EMP_ADMIN_NOTES_KEY, [])
+  );
+
+  useEffect(() => {
+    safeWriteJson(EMP_ADMIN_NOTES_KEY, empAdminNotes);
+  }, [empAdminNotes]);
+
   // ==================== SUPABASE SYNC ON LOAD ====================
   const syncFromSupabase = async () => {
     try {
@@ -476,9 +559,13 @@ export default function App() {
           createdAt: r.created_at || '',
         }));
         setEmployees((prev) => {
-          const existingIds = new Set(prev.map((e) => e.empId.toUpperCase()));
-          const fresh = mappedEmps.filter((e) => !existingIds.has((e.empId || '').toUpperCase()));
-          return [...prev, ...fresh];
+          const existingIds = new Set(prev.map((e) => (e.empId || '').toUpperCase()));
+          const fresh = mappedEmps.filter(
+            (e) => e.empId && !existingIds.has(e.empId.toUpperCase())
+          );
+          const merged = [...prev, ...fresh];
+          safeWriteJson(EMPLOYEES_STORAGE_KEY, merged);
+          return merged;
         });
       }
 
@@ -486,29 +573,72 @@ export default function App() {
       if (appRows && appRows.length > 0) {
         const mappedApps = appRows.map((a) => ({
           id: a.id,
-          student_name: a.student_name,
-          student_email: a.student_email,
+          student_name: a.student_name || a.profile?.fullNamePassport || 'Student',
+          student_email: a.student_email || '',
           current_country: a.current_country || '',
-          target_university: a.target_university || '',
-          course: a.course || '',
-          intake: a.intake || '',
+          current_institution: a.current_institution || '',
+          target_university: a.target_university || a.target_institution || '',
+          course: a.course || a.target_course || '',
+          intake: a.intake || 'Jan / Spring 2027',
           status: a.status || 'Application Submitted',
           offer_ready: Boolean(a.offer_ready),
           profile: a.profile || {},
-          created_at: a.created_at || '',
+          created_at: a.created_at ? String(a.created_at).slice(0, 10) : '',
         }));
+
         setApplications((prev) => {
-          const existingIds = new Set(prev.map((x) => x.id));
-          return [...prev, ...mappedApps.filter((x) => !existingIds.has(x.id))];
+          const byId = new Map(prev.map((x) => [x.id, x]));
+          mappedApps.forEach((remoteApp) => {
+            byId.set(remoteApp.id, { ...(byId.get(remoteApp.id) || {}), ...remoteApp });
+          });
+          const mergedApps = Array.from(byId.values());
+          safeWriteJson('onshore_applications_v1', mergedApps);
+          return mergedApps;
         });
+
         setAppAssignments((prev) => {
           const updated = { ...prev };
           appRows.forEach((a) => {
-            if (a.assigned_emp_id) {
-              updated[a.id] = a.assigned_emp_id;
+            const empCode = a.assigned_emp_id || a.employee_id;
+            if (a.id && empCode) {
+              updated[a.id] = empCode;
             }
           });
+          safeWriteJson(ASSIGNMENTS_STORAGE_KEY, updated);
           return updated;
+        });
+      }
+
+      const { data: noteRows } = await supabase.from('portal_notes').select('*');
+      if (noteRows && noteRows.length > 0) {
+        const mappedNotes = noteRows.map((row) => ({
+          id: row.id || `note-${Date.now()}-${Math.random()}`,
+          appId: row.app_id || row.application_id || 'GENERAL',
+          studentEmail: row.student_email || '',
+          sender: row.sender || 'admin',
+          senderLabel:
+            row.sender === 'student'
+              ? 'Student'
+              : row.sender_label || row.emp_id || 'Admissions Team',
+          docRequirement: row.required_document || '',
+          message: row.message || row.note || '',
+          createdAt: row.created_at
+            ? new Date(row.created_at).toLocaleString()
+            : new Date().toLocaleString(),
+          studentRead: row.sender === 'student',
+          adminRead: row.sender !== 'student',
+        }));
+
+        setStudentNotes((prev) => {
+          const seen = new Set(
+            prev.map((n) => `${n.appId}|${n.sender}|${n.message}|${n.docRequirement}`)
+          );
+          const fresh = mappedNotes.filter(
+            (n) => !seen.has(`${n.appId}|${n.sender}|${n.message}|${n.docRequirement}`)
+          );
+          const merged = [...prev, ...fresh];
+          safeWriteJson(STUDENT_NOTES_STORAGE_KEY, merged);
+          return merged;
         });
       }
     } catch (err) {
@@ -525,7 +655,7 @@ export default function App() {
     await syncFromSupabase();
     const latestApps = safeReadJson('onshore_applications_v1', INITIAL_APPLICATIONS);
     const latestEmpNotes = safeReadJson(EMP_ADMIN_NOTES_KEY, []);
-    const latestStudentNotes = safeReadJson('onshore_student_notes_v1', []);
+    const latestStudentNotes = safeReadJson(STUDENT_NOTES_STORAGE_KEY, []);
     const latestAssignments = safeReadJson(ASSIGNMENTS_STORAGE_KEY, {});
     setApplications(latestApps);
     setEmpAdminNotes(latestEmpNotes);
@@ -592,7 +722,11 @@ export default function App() {
       setApplications((prev) =>
         prev.map((a) => (a.id === appId ? { ...a, offer_ready: true } : a))
       );
-      supabase.from('applications').update({ offer_ready: true }).eq('id', appId).then(() => {});
+      supabase
+        .from('applications')
+        .update({ offer_ready: true })
+        .eq('id', appId)
+        .then(() => {});
       showToast('Offer Letter Uploaded', `${file.name} attached to ${appId}`);
     };
     reader.readAsDataURL(file);
@@ -682,12 +816,13 @@ export default function App() {
     }
     setSubmittingApp(true);
     setTimeout(() => {
-      const nextNum = 1000 + applications.length + 1;
+      const uniqueSuffix = `${Date.now().toString().slice(-4)}`;
       const newApp = {
-        id: `APP-${nextNum}`,
+        id: `APP-${uniqueSuffix}`,
         student_name: profileForm.fullNamePassport || currentUser.name,
         student_email: currentUser.email,
         current_country: appForm.currentCountry,
+        current_institution: appForm.currentInstitution || '',
         target_university:
           appForm.targetUniversity || uniqueCountryInstitutions[0] || 'Partner Institution',
         course: appForm.course || availableCoursesForSelectedUni[0] || 'General Program',
@@ -695,9 +830,18 @@ export default function App() {
         status: 'Application Submitted',
         offer_ready: false,
         created_at: new Date().toISOString().slice(0, 10),
-        profile: { ...profileForm },
+        profile: {
+          ...profileForm,
+          applicationPurpose: appForm.applicationPurpose,
+        },
       };
-      setApplications((prev) => [newApp, ...prev]);
+
+      setApplications((prev) => {
+        const nextList = [newApp, ...prev];
+        safeWriteJson('onshore_applications_v1', nextList);
+        return nextList;
+      });
+
       supabase
         .from('applications')
         .insert([
@@ -705,7 +849,12 @@ export default function App() {
             id: newApp.id,
             student_name: newApp.student_name,
             student_email: newApp.student_email,
+            student_phone: profileForm.altPhone || currentUser.phone || '',
             current_country: newApp.current_country,
+            current_institution: newApp.current_institution,
+            target_country: newApp.current_country,
+            target_institution: newApp.target_university,
+            target_course: newApp.course,
             target_university: newApp.target_university,
             course: newApp.course,
             intake: newApp.intake,
@@ -717,32 +866,11 @@ export default function App() {
         .then(({ error }) => {
           if (error) console.error('Supabase app insert error:', error);
         });
+
       setSubmittingApp(false);
       showToast('Application Submitted', `Reference ID: ${newApp.id}`);
-    }, 250);
+    }, 200);
   };
-
-  // ==================== STUDENT <-> ADMIN/EMPLOYEE NOTES ====================
-  const [studentNotes, setStudentNotes] = useState(() =>
-    safeReadJson('onshore_student_notes_v1', [
-      {
-        id: 'note-init-1',
-        appId: 'APP-1001',
-        studentEmail: 'rohan.student@example.com',
-        sender: 'admin',
-        senderLabel: 'Admissions Team',
-        docRequirement: 'Current Study Permit Copy',
-        message: 'Please ensure your valid study permit copy is uploaded for onshore transfer review.',
-        createdAt: '2026-12-03 10:15 AM',
-        studentRead: false,
-        adminRead: true,
-      },
-    ])
-  );
-
-  useEffect(() => {
-    safeWriteJson('onshore_student_notes_v1', studentNotes);
-  }, [studentNotes]);
 
   const [noteModalApp, setNoteModalApp] = useState(null);
   const [noteDocRequirement, setNoteDocRequirement] = useState('');
@@ -809,7 +937,11 @@ export default function App() {
       createdAt: new Date().toISOString().slice(0, 10),
     };
 
-    setEmployees((prev) => [...prev, created]);
+    setEmployees((prev) => {
+      const next = [...prev, created];
+      safeWriteJson(EMPLOYEES_STORAGE_KEY, next);
+      return next;
+    });
 
     supabase
       .from('employees')
@@ -844,9 +976,13 @@ export default function App() {
   const handleToggleEmployeeStatus = (empId) => {
     const target = employees.find((emp) => emp.empId === empId);
     const nextActive = target ? target.active === false : true;
-    setEmployees((prev) =>
-      prev.map((emp) => (emp.empId === empId ? { ...emp, active: emp.active === false } : emp))
-    );
+    setEmployees((prev) => {
+      const next = prev.map((emp) =>
+        emp.empId === empId ? { ...emp, active: emp.active === false } : emp
+      );
+      safeWriteJson(EMPLOYEES_STORAGE_KEY, next);
+      return next;
+    });
     supabase
       .from('employees')
       .update({ active: nextActive })
@@ -862,11 +998,12 @@ export default function App() {
       } else {
         updated[appId] = empId;
       }
+      safeWriteJson(ASSIGNMENTS_STORAGE_KEY, updated);
       return updated;
     });
     supabase
       .from('applications')
-      .update({ assigned_emp_id: empId || '' })
+      .update({ assigned_emp_id: empId || '', employee_id: empId || '' })
       .eq('id', appId)
       .then(() => {});
     showToast(
@@ -874,15 +1011,6 @@ export default function App() {
       empId ? `${appId} assigned to ${empId}` : `${appId} set to unassigned`
     );
   };
-
-  // Admin <-> Employee instruction notes
-  const [empAdminNotes, setEmpAdminNotes] = useState(() =>
-    safeReadJson(EMP_ADMIN_NOTES_KEY, [])
-  );
-
-  useEffect(() => {
-    safeWriteJson(EMP_ADMIN_NOTES_KEY, empAdminNotes);
-  }, [empAdminNotes]);
 
   const [adminEmpChatTarget, setAdminEmpChatTarget] = useState(null);
   const [adminEmpInstructionText, setAdminEmpInstructionText] = useState('');
@@ -912,7 +1040,25 @@ export default function App() {
       adminRead: true,
       empRead: false,
     };
-    setEmpAdminNotes((prev) => [...prev, msg]);
+    setEmpAdminNotes((prev) => {
+      const next = [...prev, msg];
+      safeWriteJson(EMP_ADMIN_NOTES_KEY, next);
+      return next;
+    });
+    supabase
+      .from('portal_notes')
+      .insert([
+        {
+          id: msg.id,
+          app_id: 'EMP-INSTRUCTION',
+          emp_id: msg.empId,
+          employee_id: msg.empId,
+          sender: 'admin',
+          message: msg.message,
+          note: msg.message,
+        },
+      ])
+      .then(() => {});
     setAdminEmpInstructionText('');
     showToast('Instruction Sent', `Note sent to ${adminEmpChatTarget.name}`);
   };
@@ -954,12 +1100,30 @@ export default function App() {
       adminRead: false,
       empRead: true,
     };
-    setEmpAdminNotes((prev) => [...prev, msg]);
+    setEmpAdminNotes((prev) => {
+      const next = [...prev, msg];
+      safeWriteJson(EMP_ADMIN_NOTES_KEY, next);
+      return next;
+    });
+    supabase
+      .from('portal_notes')
+      .insert([
+        {
+          id: msg.id,
+          app_id: 'EMP-INSTRUCTION',
+          emp_id: msg.empId,
+          employee_id: msg.empId,
+          sender: 'employee',
+          message: msg.message,
+          note: msg.message,
+        },
+      ])
+      .then(() => {});
     setEmpReplyToAdminText('');
     showToast('Reply Sent', 'Your reply has been sent to Admin.');
   };
 
-  // ==================== EMPLOYEE PORTAL (/employee-0066) STATE (sessionStorage) ====================
+  // ==================== EMPLOYEE PORTAL (/employee-0066) STATE ====================
   const [loggedInEmployee, setLoggedInEmployee] = useState(() =>
     readSessionJson(EMP_SESSION_KEY, null)
   );
@@ -1005,7 +1169,8 @@ export default function App() {
     const matched = combinedEmployees.find(
       (emp) =>
         emp.active !== false &&
-        (emp.empId.toLowerCase() === idQuery || emp.email.toLowerCase() === idQuery) &&
+        ((emp.empId || '').toLowerCase() === idQuery ||
+          (emp.email || '').toLowerCase() === idQuery) &&
         emp.password === passQuery
     );
 
@@ -1016,6 +1181,7 @@ export default function App() {
 
     setLoggedInEmployee(matched);
     writeSessionJson(EMP_SESSION_KEY, matched);
+    await syncFromSupabase();
     showToast('Employee Logged In', `Welcome, ${matched.name} (${matched.empId})`);
   };
 
@@ -1027,7 +1193,10 @@ export default function App() {
 
   const assignedApplicationsForEmployee = useMemo(() => {
     if (!loggedInEmployee) return [];
-    return applications.filter((app) => appAssignments[app.id] === loggedInEmployee.empId);
+    const empCodeUpper = (loggedInEmployee.empId || '').toUpperCase();
+    return applications.filter(
+      (app) => (appAssignments[app.id] || '').toUpperCase() === empCodeUpper
+    );
   }, [applications, appAssignments, loggedInEmployee]);
 
   const empTotalApps = assignedApplicationsForEmployee.length;
@@ -1069,7 +1238,7 @@ export default function App() {
     });
   }, [assignedApplicationsForEmployee, empStatusFilter, empSearchQuery]);
 
-  // ==================== ADMIN PORTAL STATE (sessionStorage) ====================
+  // ==================== ADMIN PORTAL STATE ====================
   const [isAdminUnlocked, setIsAdminUnlocked] = useState(
     () => readSessionJson(ADMIN_SESSION_KEY, false) === true
   );
@@ -1101,8 +1270,8 @@ export default function App() {
     const isOfferReady =
       newStatus === 'Conditional Offer Issued' ||
       newStatus === 'Unconditional Offer Letter Ready';
-    setApplications((prev) =>
-      prev.map((app) =>
+    setApplications((prev) => {
+      const next = prev.map((app) =>
         app.id === appId
           ? {
               ...app,
@@ -1110,8 +1279,10 @@ export default function App() {
               offer_ready: isOfferReady ? true : app.offer_ready,
             }
           : app
-      )
-    );
+      );
+      safeWriteJson('onshore_applications_v1', next);
+      return next;
+    });
     supabase
       .from('applications')
       .update({ status: newStatus, ...(isOfferReady ? { offer_ready: true } : {}) })
@@ -1151,7 +1322,33 @@ export default function App() {
       studentRead: false,
       adminRead: true,
     };
-    setStudentNotes((prev) => [...prev, created]);
+
+    setStudentNotes((prev) => {
+      const next = [...prev, created];
+      safeWriteJson(STUDENT_NOTES_STORAGE_KEY, next);
+      return next;
+    });
+
+    supabase
+      .from('portal_notes')
+      .insert([
+        {
+          id: created.id,
+          app_id: created.appId,
+          application_id: created.appId,
+          emp_id: loggedInEmployee?.empId || appAssignments[created.appId] || '',
+          employee_id: loggedInEmployee?.empId || appAssignments[created.appId] || '',
+          student_email: created.studentEmail || '',
+          required_document: created.docRequirement || '',
+          message: created.message || '',
+          note: created.message || '',
+          sender: senderRole,
+        },
+      ])
+      .then(({ error }) => {
+        if (error) console.error('Supabase portal_notes insert error:', error);
+      });
+
     setNoteDocRequirement('');
     setNoteMessageText('');
     showToast('Note Sent', `Message sent for ${noteModalApp.id}`);
@@ -1173,7 +1370,25 @@ export default function App() {
       studentRead: true,
       adminRead: false,
     };
-    setStudentNotes((prev) => [...prev, created]);
+    setStudentNotes((prev) => {
+      const next = [...prev, created];
+      safeWriteJson(STUDENT_NOTES_STORAGE_KEY, next);
+      return next;
+    });
+    supabase
+      .from('portal_notes')
+      .insert([
+        {
+          id: created.id,
+          app_id: created.appId,
+          application_id: created.appId,
+          student_email: created.studentEmail || '',
+          message: created.message,
+          note: created.message,
+          sender: 'student',
+        },
+      ])
+      .then(() => {});
     setStudentReplyInputs((prev) => ({ ...prev, [appId]: '' }));
     showToast('Reply Sent', 'Your message has been delivered.');
   };
@@ -1404,7 +1619,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Employee Bell Popup (Admin Instructions + Reply + Refresh) */}
+      {/* Employee Bell Popup */}
       {empBellPopupOpen && loggedInEmployee && (
         <div className="fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
@@ -1788,7 +2003,7 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================== TOP NAVIGATION BAR (SEPARATED BY PORTAL) ==================== */}
+      {/* ==================== TOP NAVIGATION BAR ==================== */}
       {portalMode === 'public' && (
         <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -3077,7 +3292,9 @@ export default function App() {
                                 <tbody className="divide-y divide-slate-100 text-sm">
                                   {employees.map((emp) => {
                                     const empApps = applications.filter(
-                                      (a) => appAssignments[a.id] === emp.empId
+                                      (a) =>
+                                        (appAssignments[a.id] || '').toUpperCase() ===
+                                        (emp.empId || '').toUpperCase()
                                     );
                                     const acceptedCount = empApps.filter(
                                       (a) =>
