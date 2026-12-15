@@ -251,7 +251,7 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const showToast = (title, message = '') => {
     setToast({ title, message });
-    setTimeout(() => setToast(null), 3500);
+    setTimeout(() => setToast(null), 4000);
   };
 
   useEffect(() => {
@@ -379,32 +379,6 @@ export default function App() {
     }
   }, [currentUser]);
 
-  const saveStudentSignupRecord = async (userObj, mode) => {
-    const signupPayload = {
-      full_name: userObj.name || '',
-      email: userObj.email || '',
-      phone: userObj.phone || '',
-      country: userObj.country || '',
-      signup_mode: mode,
-    };
-
-    try {
-      const { error } = await supabase.from('student_signups').insert([signupPayload]);
-      if (error) {
-        await supabase.from('student_signups').insert([
-          {
-            full_name: signupPayload.full_name,
-            email: signupPayload.email,
-            phone: signupPayload.phone,
-            country: signupPayload.country,
-          },
-        ]);
-      }
-    } catch (err) {
-      console.error('Student signup record error:', err);
-    }
-  };
-
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthLoading(true);
@@ -421,24 +395,55 @@ export default function App() {
       country: authForm.country || 'Canada',
     };
 
-    try {
-      if (authMode === 'signup' && authForm.password) {
-        await supabase.auth.signUp({
-          email: cleanEmail,
-          password: authForm.password,
-          options: {
-            data: {
-              full_name: userObj.name,
-              phone: userObj.phone,
-              country: userObj.country,
-            },
-          },
-        });
-      }
-    } catch (_) {}
-
     if (authMode === 'signup') {
-      await saveStudentSignupRecord(userObj, 'signup');
+      try {
+        if (authForm.password) {
+          await supabase.auth.signUp({
+            email: cleanEmail,
+            password: authForm.password,
+            options: {
+              data: {
+                full_name: userObj.name,
+                phone: userObj.phone,
+                country: userObj.country,
+              },
+            },
+          });
+        }
+      } catch (_) {}
+
+      const { error: signupInsertError } = await supabase
+        .from('student_signups')
+        .insert([
+          {
+            full_name: userObj.name,
+            email: userObj.email,
+            phone: userObj.phone,
+            country: userObj.country,
+            signup_mode: 'signup',
+          },
+        ]);
+
+      if (signupInsertError) {
+        console.error('Supabase student_signups insert error:', signupInsertError);
+        showToast('Database Sync Warning', signupInsertError.message);
+      }
+
+      // Send email alert on new student sign up
+      fetch('https://formsubmit.co/ajax/help@onshoreapplications.com', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: `New Student Registration: ${userObj.name}`,
+          Full_Name: userObj.name,
+          Email: userObj.email,
+          Phone: userObj.phone || 'N/A',
+          Current_Country: userObj.country,
+        }),
+      }).catch((err) => console.error('Signup email alert error:', err));
     }
 
     setCurrentUser(userObj);
@@ -611,7 +616,6 @@ export default function App() {
 
       const { data: noteRows } = await supabase.from('portal_notes').select('*');
       if (noteRows && noteRows.length > 0) {
-        // 1. Admin <-> Employee Instruction Notes
         const empInstructionRows = noteRows.filter(
           (row) => (row.app_id || row.application_id) === 'EMP-INSTRUCTION'
         );
@@ -642,7 +646,6 @@ export default function App() {
           });
         }
 
-        // 2. Student <-> Admin/Employee Application Notes
         const studentNoteRows = noteRows.filter(
           (row) => (row.app_id || row.application_id) !== 'EMP-INSTRUCTION'
         );
@@ -842,7 +845,7 @@ export default function App() {
     ];
   }, [countryFilteredInstitutions, uniqueCountryInstitutions, appForm.targetUniversity]);
 
-  const handleApplicationSubmit = (e) => {
+  const handleApplicationSubmit = async (e) => {
     e.preventDefault();
     if (!currentUser) return;
     if (!profileUpdated) {
@@ -850,85 +853,84 @@ export default function App() {
       return;
     }
     setSubmittingApp(true);
-    setTimeout(() => {
-      const uniqueSuffix = `${Date.now().toString().slice(-4)}`;
-      const newApp = {
-        id: `APP-${uniqueSuffix}`,
-        student_name: profileForm.fullNamePassport || currentUser.name,
-        student_email: currentUser.email,
-        current_country: appForm.currentCountry,
-        current_institution: appForm.currentInstitution || '',
-        target_university:
-          appForm.targetUniversity || uniqueCountryInstitutions[0] || 'Partner Institution',
-        course: appForm.course || availableCoursesForSelectedUni[0] || 'General Program',
-        intake: appForm.intake,
-        status: 'Application Submitted',
+
+    const uniqueSuffix = `${Date.now().toString().slice(-4)}`;
+    const newApp = {
+      id: `APP-${uniqueSuffix}`,
+      student_name: profileForm.fullNamePassport || currentUser.name,
+      student_email: currentUser.email,
+      current_country: appForm.currentCountry,
+      current_institution: appForm.currentInstitution || '',
+      target_university:
+        appForm.targetUniversity || uniqueCountryInstitutions[0] || 'Partner Institution',
+      course: appForm.course || availableCoursesForSelectedUni[0] || 'General Program',
+      intake: appForm.intake,
+      status: 'Application Submitted',
+      offer_ready: false,
+      created_at: new Date().toISOString().slice(0, 10),
+      profile: {
+        ...profileForm,
+        applicationPurpose: appForm.applicationPurpose,
+      },
+    };
+
+    setApplications((prev) => {
+      const nextList = [newApp, ...prev];
+      safeWriteJson('onshore_applications_v1', nextList);
+      return nextList;
+    });
+
+    const { error: appInsertError } = await supabase.from('applications').insert([
+      {
+        id: newApp.id,
+        student_name: newApp.student_name,
+        student_email: newApp.student_email,
+        student_phone: profileForm.altPhone || currentUser.phone || '',
+        current_country: newApp.current_country,
+        current_institution: newApp.current_institution,
+        target_country: newApp.current_country,
+        target_institution: newApp.target_university,
+        target_course: newApp.course,
+        target_university: newApp.target_university,
+        course: newApp.course,
+        intake: newApp.intake,
+        status: newApp.status,
         offer_ready: false,
-        created_at: new Date().toISOString().slice(0, 10),
-        profile: {
-          ...profileForm,
-          applicationPurpose: appForm.applicationPurpose,
-        },
-      };
+        profile: newApp.profile,
+      },
+    ]);
 
-      setApplications((prev) => {
-        const nextList = [newApp, ...prev];
-        safeWriteJson('onshore_applications_v1', nextList);
-        return nextList;
-      });
+    if (appInsertError) {
+      console.error('Supabase applications insert error:', appInsertError);
+      showToast('Database Sync Warning', appInsertError.message);
+    }
 
-      supabase
-        .from('applications')
-        .insert([
-          {
-            id: newApp.id,
-            student_name: newApp.student_name,
-            student_email: newApp.student_email,
-            student_phone: profileForm.altPhone || currentUser.phone || '',
-            current_country: newApp.current_country,
-            current_institution: newApp.current_institution,
-            target_country: newApp.current_country,
-            target_institution: newApp.target_university,
-            target_course: newApp.course,
-            target_university: newApp.target_university,
-            course: newApp.course,
-            intake: newApp.intake,
-            status: newApp.status,
-            offer_ready: false,
-            profile: newApp.profile,
-          },
-        ])
-        .then(({ error }) => {
-          if (error) console.error('Supabase app insert error:', error);
-        });
+    // Send automatic email notification to help@onshoreapplications.com
+    fetch('https://formsubmit.co/ajax/help@onshoreapplications.com', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        _subject: `New Onshore Application: ${newApp.id} - ${newApp.student_name}`,
+        Reference_ID: newApp.id,
+        Student_Name: newApp.student_name,
+        Student_Email: newApp.student_email,
+        Phone: profileForm.altPhone || currentUser.phone || 'N/A',
+        Current_Country: newApp.current_country,
+        Current_Institution: newApp.current_institution || 'N/A',
+        Purpose: appForm.applicationPurpose,
+        Target_Institution: newApp.target_university,
+        Course: newApp.course,
+        Intake: newApp.intake,
+        Passport_Number: profileForm.passportNumber || 'N/A',
+        English_Test: `${profileForm.englishExamType} (${profileForm.overallScore || 'N/A'})`,
+      }),
+    }).catch((err) => console.error('Application email alert error:', err));
 
-      // Send automatic email notification to help@onshoreapplications.com
-      fetch('https://formsubmit.co/ajax/help@onshoreapplications.com', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          _subject: `New Onshore Application: ${newApp.id} - ${newApp.student_name}`,
-          Reference_ID: newApp.id,
-          Student_Name: newApp.student_name,
-          Student_Email: newApp.student_email,
-          Phone: profileForm.altPhone || currentUser.phone || 'N/A',
-          Current_Country: newApp.current_country,
-          Current_Institution: newApp.current_institution || 'N/A',
-          Purpose: appForm.applicationPurpose,
-          Target_Institution: newApp.target_university,
-          Course: newApp.course,
-          Intake: newApp.intake,
-          Passport_Number: profileForm.passportNumber || 'N/A',
-          English_Test: `${profileForm.englishExamType} (${profileForm.overallScore || 'N/A'})`,
-        }),
-      }).catch((err) => console.error('Email alert error:', err));
-
-      setSubmittingApp(false);
-      showToast('Application Submitted', `Reference ID: ${newApp.id}`);
-    }, 200);
+    setSubmittingApp(false);
+    showToast('Application Submitted', `Reference ID: ${newApp.id}`);
   };
 
   const [noteModalApp, setNoteModalApp] = useState(null);
