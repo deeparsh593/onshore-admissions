@@ -417,6 +417,7 @@ export default function App() {
         .insert([
           {
             full_name: userObj.name,
+            name: userObj.name,
             email: userObj.email,
             phone: userObj.phone,
             country: userObj.country,
@@ -426,11 +427,10 @@ export default function App() {
 
       if (signupInsertError) {
         console.error('Supabase student_signups insert error:', signupInsertError);
-        showToast('Database Sync Warning', signupInsertError.message);
+        showToast('Signup Sync Error', signupInsertError.message);
       }
 
-      // Send email alert on new student sign up
-      fetch('https://formsubmit.co/ajax/help@onshoreapplications.com', {
+      fetch('https://formsubmit.co/ajax/help@onshoreadmissions.com', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -539,7 +539,6 @@ export default function App() {
     safeWriteJson(STUDENT_NOTES_STORAGE_KEY, studentNotes);
   }, [studentNotes]);
 
-  // Admin <-> Employee instruction notes
   const [empAdminNotes, setEmpAdminNotes] = useState(() =>
     safeReadJson(EMP_ADMIN_NOTES_KEY, [])
   );
@@ -905,8 +904,7 @@ export default function App() {
       showToast('Database Sync Warning', appInsertError.message);
     }
 
-    // Send automatic email notification to help@onshoreapplications.com
-    fetch('https://formsubmit.co/ajax/help@onshoreapplications.com', {
+    fetch('https://formsubmit.co/ajax/help@onshoreadmissions.com', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
