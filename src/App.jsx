@@ -549,7 +549,7 @@ export default function App() {
       const { data: empRows } = await supabase.from('employees').select('*');
       if (empRows && empRows.length > 0) {
         const mappedEmps = empRows.map((r) => ({
-          empId: r.emp_id,
+          empId: (r.emp_id || '').toUpperCase(),
           name: r.name,
           phone: r.phone || '',
           email: r.email,
@@ -599,7 +599,7 @@ export default function App() {
         setAppAssignments((prev) => {
           const updated = { ...prev };
           appRows.forEach((a) => {
-            const empCode = a.assigned_emp_id || a.employee_id;
+            const empCode = (a.assigned_emp_id || a.employee_id || '').toUpperCase();
             if (a.id && empCode) {
               updated[a.id] = empCode;
             }
@@ -611,7 +611,42 @@ export default function App() {
 
       const { data: noteRows } = await supabase.from('portal_notes').select('*');
       if (noteRows && noteRows.length > 0) {
-        const mappedNotes = noteRows.map((row) => ({
+        // 1. Admin <-> Employee Instruction Notes
+        const empInstructionRows = noteRows.filter(
+          (row) => (row.app_id || row.application_id) === 'EMP-INSTRUCTION'
+        );
+        if (empInstructionRows.length > 0) {
+          const mappedEmpNotes = empInstructionRows.map((row) => ({
+            id: row.id || `empnote-${Date.now()}-${Math.random()}`,
+            empId: (row.emp_id || row.employee_id || '').toUpperCase(),
+            sender: row.sender || 'admin',
+            senderLabel: row.sender === 'employee' ? 'Employee' : 'Admin',
+            message: row.message || row.note || '',
+            createdAt: row.created_at
+              ? new Date(row.created_at).toLocaleString()
+              : new Date().toLocaleString(),
+            adminRead: row.sender === 'admin',
+            empRead: row.sender === 'employee',
+          }));
+
+          setEmpAdminNotes((prev) => {
+            const seen = new Set(
+              prev.map((m) => `${(m.empId || '').toUpperCase()}|${m.sender}|${m.message}`)
+            );
+            const fresh = mappedEmpNotes.filter(
+              (m) => !seen.has(`${(m.empId || '').toUpperCase()}|${m.sender}|${m.message}`)
+            );
+            const merged = [...prev, ...fresh];
+            safeWriteJson(EMP_ADMIN_NOTES_KEY, merged);
+            return merged;
+          });
+        }
+
+        // 2. Student <-> Admin/Employee Application Notes
+        const studentNoteRows = noteRows.filter(
+          (row) => (row.app_id || row.application_id) !== 'EMP-INSTRUCTION'
+        );
+        const mappedNotes = studentNoteRows.map((row) => ({
           id: row.id || `note-${Date.now()}-${Math.random()}`,
           appId: row.app_id || row.application_id || 'GENERAL',
           studentEmail: row.student_email || '',
@@ -867,6 +902,30 @@ export default function App() {
           if (error) console.error('Supabase app insert error:', error);
         });
 
+      // Send automatic email notification to help@onshoreapplications.com
+      fetch('https://formsubmit.co/ajax/help@onshoreapplications.com', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: `New Onshore Application: ${newApp.id} - ${newApp.student_name}`,
+          Reference_ID: newApp.id,
+          Student_Name: newApp.student_name,
+          Student_Email: newApp.student_email,
+          Phone: profileForm.altPhone || currentUser.phone || 'N/A',
+          Current_Country: newApp.current_country,
+          Current_Institution: newApp.current_institution || 'N/A',
+          Purpose: appForm.applicationPurpose,
+          Target_Institution: newApp.target_university,
+          Course: newApp.course,
+          Intake: newApp.intake,
+          Passport_Number: profileForm.passportNumber || 'N/A',
+          English_Test: `${profileForm.englishExamType} (${profileForm.overallScore || 'N/A'})`,
+        }),
+      }).catch((err) => console.error('Email alert error:', err));
+
       setSubmittingApp(false);
       showToast('Application Submitted', `Reference ID: ${newApp.id}`);
     }, 200);
@@ -991,24 +1050,27 @@ export default function App() {
   };
 
   const handleAssignApplicationToEmployee = (appId, empId) => {
+    const normalizedEmpId = (empId || '').toUpperCase();
     setAppAssignments((prev) => {
       const updated = { ...prev };
-      if (!empId) {
+      if (!normalizedEmpId) {
         delete updated[appId];
       } else {
-        updated[appId] = empId;
+        updated[appId] = normalizedEmpId;
       }
       safeWriteJson(ASSIGNMENTS_STORAGE_KEY, updated);
       return updated;
     });
     supabase
       .from('applications')
-      .update({ assigned_emp_id: empId || '', employee_id: empId || '' })
+      .update({ assigned_emp_id: normalizedEmpId || '', employee_id: normalizedEmpId || '' })
       .eq('id', appId)
       .then(() => {});
     showToast(
-      empId ? 'Application Assigned' : 'Application Unassigned',
-      empId ? `${appId} assigned to ${empId}` : `${appId} set to unassigned`
+      normalizedEmpId ? 'Application Assigned' : 'Application Unassigned',
+      normalizedEmpId
+        ? `${appId} assigned to ${normalizedEmpId}`
+        : `${appId} set to unassigned`
     );
   };
 
@@ -1018,11 +1080,14 @@ export default function App() {
   const [empBellPopupOpen, setEmpBellPopupOpen] = useState(false);
 
   const handleOpenAdminEmployeeChat = (emp) => {
-    setAdminEmpChatTarget(emp);
+    const normalizedEmp = { ...emp, empId: (emp.empId || '').toUpperCase() };
+    setAdminEmpChatTarget(normalizedEmp);
     setAdminEmpInstructionText('');
     setEmpAdminNotes((prev) =>
       prev.map((m) =>
-        m.empId === emp.empId && m.sender === 'employee' ? { ...m, adminRead: true } : m
+        (m.empId || '').toUpperCase() === normalizedEmp.empId && m.sender === 'employee'
+          ? { ...m, adminRead: true }
+          : m
       )
     );
   };
@@ -1030,9 +1095,10 @@ export default function App() {
   const handleSendAdminInstructionToEmployee = (e) => {
     e.preventDefault();
     if (!adminEmpChatTarget || !adminEmpInstructionText.trim()) return;
+    const normalizedEmpId = (adminEmpChatTarget.empId || '').toUpperCase();
     const msg = {
       id: `empnote-${Date.now()}`,
-      empId: adminEmpChatTarget.empId,
+      empId: normalizedEmpId,
       sender: 'admin',
       senderLabel: 'Admin',
       message: adminEmpInstructionText.trim(),
@@ -1063,23 +1129,29 @@ export default function App() {
     showToast('Instruction Sent', `Note sent to ${adminEmpChatTarget.name}`);
   };
 
-  const handleOpenEmpBellPopup = () => {
+  const handleOpenEmpBellPopup = async () => {
     setEmpBellPopupOpen(true);
+    await syncFromSupabase();
     if (!loggedInEmployee) return;
+    const myCode = (loggedInEmployee.empId || '').toUpperCase();
     setEmpAdminNotes((prev) =>
       prev.map((m) =>
-        m.empId === loggedInEmployee.empId && m.sender === 'admin'
+        (m.empId || '').toUpperCase() === myCode && m.sender === 'admin'
           ? { ...m, empRead: true }
           : m
       )
     );
   };
 
-  const handleRefreshEmpInstructions = () => {
+  const handleRefreshEmpInstructions = async () => {
+    await syncFromSupabase();
     const latestEmpNotes = safeReadJson(EMP_ADMIN_NOTES_KEY, []);
+    const myCode = (loggedInEmployee?.empId || '').toUpperCase();
     setEmpAdminNotes(
       latestEmpNotes.map((m) =>
-        loggedInEmployee && m.empId === loggedInEmployee.empId && m.sender === 'admin'
+        loggedInEmployee &&
+        (m.empId || '').toUpperCase() === myCode &&
+        m.sender === 'admin'
           ? { ...m, empRead: true }
           : m
       )
@@ -1090,9 +1162,10 @@ export default function App() {
   const handleSendEmployeeReplyToAdmin = (e) => {
     e.preventDefault();
     if (!loggedInEmployee || !empReplyToAdminText.trim()) return;
+    const myCode = (loggedInEmployee.empId || '').toUpperCase();
     const msg = {
       id: `empnote-${Date.now()}`,
-      empId: loggedInEmployee.empId,
+      empId: myCode,
       sender: 'employee',
       senderLabel: loggedInEmployee.name,
       message: empReplyToAdminText.trim(),
@@ -1148,7 +1221,7 @@ export default function App() {
       const { data: empRows } = await supabase.from('employees').select('*');
       if (empRows && empRows.length > 0) {
         const mappedEmps = empRows.map((r) => ({
-          empId: r.emp_id,
+          empId: (r.emp_id || '').toUpperCase(),
           name: r.name,
           phone: r.phone || '',
           email: r.email,
@@ -1179,10 +1252,11 @@ export default function App() {
       return;
     }
 
-    setLoggedInEmployee(matched);
-    writeSessionJson(EMP_SESSION_KEY, matched);
+    const normalizedMatched = { ...matched, empId: (matched.empId || '').toUpperCase() };
+    setLoggedInEmployee(normalizedMatched);
+    writeSessionJson(EMP_SESSION_KEY, normalizedMatched);
     await syncFromSupabase();
-    showToast('Employee Logged In', `Welcome, ${matched.name} (${matched.empId})`);
+    showToast('Employee Logged In', `Welcome, ${normalizedMatched.name} (${normalizedMatched.empId})`);
   };
 
   const handleEmployeeLogout = () => {
@@ -1542,14 +1616,16 @@ export default function App() {
 
   const unreadEmpBellCount = useMemo(() => {
     if (!loggedInEmployee) return 0;
+    const myCode = (loggedInEmployee.empId || '').toUpperCase();
     return empAdminNotes.filter(
-      (m) => m.empId === loggedInEmployee.empId && m.sender === 'admin' && !m.empRead
+      (m) => (m.empId || '').toUpperCase() === myCode && m.sender === 'admin' && !m.empRead
     ).length;
   }, [empAdminNotes, loggedInEmployee]);
 
   const empConversationThread = useMemo(() => {
     if (!loggedInEmployee) return [];
-    return empAdminNotes.filter((m) => m.empId === loggedInEmployee.empId);
+    const myCode = (loggedInEmployee.empId || '').toUpperCase();
+    return empAdminNotes.filter((m) => (m.empId || '').toUpperCase() === myCode);
   }, [empAdminNotes, loggedInEmployee]);
 
   const whatsappInquiryUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
@@ -1946,11 +2022,17 @@ export default function App() {
 
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               <div className="space-y-2 max-h-56 overflow-y-auto">
-                {empAdminNotes.filter((m) => m.empId === adminEmpChatTarget.empId).length === 0 ? (
+                {empAdminNotes.filter(
+                  (m) => (m.empId || '').toUpperCase() === (adminEmpChatTarget.empId || '').toUpperCase()
+                ).length === 0 ? (
                   <p className="text-xs text-slate-500">No instructions sent yet.</p>
                 ) : (
                   empAdminNotes
-                    .filter((m) => m.empId === adminEmpChatTarget.empId)
+                    .filter(
+                      (m) =>
+                        (m.empId || '').toUpperCase() ===
+                        (adminEmpChatTarget.empId || '').toUpperCase()
+                    )
                     .map((m) => (
                       <div
                         key={m.id}
@@ -2929,7 +3011,9 @@ export default function App() {
                                     const unreadReplyCount = threadForApp.filter(
                                       (n) => n.sender === 'student' && !n.adminRead
                                     ).length;
-                                    const assignedEmpId = appAssignments[app.id] || '';
+                                    const assignedEmpId = (
+                                      appAssignments[app.id] || ''
+                                    ).toUpperCase();
                                     return (
                                       <tr key={app.id}>
                                         <td className="py-4 px-4 font-mono font-bold text-blue-700">
@@ -3309,7 +3393,8 @@ export default function App() {
 
                                     const unreadReply = empAdminNotes.filter(
                                       (m) =>
-                                        m.empId === emp.empId &&
+                                        (m.empId || '').toUpperCase() ===
+                                          (emp.empId || '').toUpperCase() &&
                                         m.sender === 'employee' &&
                                         !m.adminRead
                                     ).length;
