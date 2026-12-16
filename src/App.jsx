@@ -40,10 +40,12 @@ import { UNIVERSITIES_DATA } from './universitiesData';
 import { supabase } from './supabaseClient';
 
 const WHATSAPP_NUMBER = '14313036515';
-const WHATSAPP_DEFAULT_TEXT = 'Hi! I would like help with onshore study transfer / extension.';
+const WHATSAPP_DEFAULT_TEXT = 'Hi! I would like help with study transfer / extension / admissions.';
 
 const EMPLOYEE_PORTAL_SLUG = 'employee-0066';
 const ADMIN_PORTAL_SLUG = 'admin';
+const STORAGE_BUCKET = 'portal-documents';
+const ALERT_EMAIL = 'help@onshoreadmissions.com';
 
 const EMPLOYEES_STORAGE_KEY = 'onshore_employees_v1';
 const ASSIGNMENTS_STORAGE_KEY = 'onshore_app_assignments_v1';
@@ -120,12 +122,35 @@ const STATUS_STEPS = [
   'Rejected',
 ];
 
-const STUDENT_DOC_SLOTS = [
+const ONSHORE_DOC_SLOTS = [
   { id: 'passport', label: 'Passport Copy (Bio + Stamp Pages)', required: true },
   { id: 'current_visa', label: 'Current Study Permit / Visa / I-20 / CoE', required: true },
   { id: 'transcripts', label: 'Academic Transcripts & Certificates', required: true },
   { id: 'english_test', label: 'IELTS / PTE / Duolingo / TOEFL Score Report', required: false },
-  { id: 'refusal_letter', label: 'Previous Refusal Letter (If Applicable)', required: false },
+  { id: 'refusal_letter', label: 'Previous Refusal Letter (If Any)', required: false },
+];
+
+const OFFSHORE_OR_COUNTRY_CHANGE_DOC_SLOTS = [
+  { id: 'passport', label: 'Passport Copy (Bio + Stamp Pages)', required: true },
+  {
+    id: 'transcripts',
+    label: 'All Academic Documents (10th, 12th & Last Qualification)',
+    required: true,
+  },
+  { id: 'english_test', label: 'IELTS / PTE / Duolingo / TOEFL Score Report', required: false },
+  { id: 'refusal_letter', label: 'Previous Refusal Letter (If Any)', required: false },
+];
+
+const ALL_DOC_SLOTS = [
+  { id: 'passport', label: 'Passport Copy (Bio + Stamp Pages)', required: true },
+  { id: 'current_visa', label: 'Current Study Permit / Visa / I-20 / CoE', required: true },
+  {
+    id: 'transcripts',
+    label: 'All Academic Documents (10th, 12th & Last Qualification)',
+    required: true,
+  },
+  { id: 'english_test', label: 'IELTS / PTE / Duolingo / TOEFL Score Report', required: false },
+  { id: 'refusal_letter', label: 'Previous Refusal Letter (If Any)', required: false },
 ];
 
 const INITIAL_APPLICATIONS = [
@@ -134,6 +159,8 @@ const INITIAL_APPLICATIONS = [
     student_name: 'Rohan Sharma',
     student_email: 'rohan.student@example.com',
     current_country: 'Canada',
+    target_country: 'Canada',
+    application_purpose: 'I want to change my Institute',
     current_institution: 'Seneca College',
     target_university: 'Fanshawe College - London',
     course: 'College Diploma - Business - Supply Chain and Operations (BLS3)',
@@ -166,6 +193,8 @@ const INITIAL_APPLICATIONS = [
     student_name: 'Simranjeet Kaur',
     student_email: 'simran.student@example.com',
     current_country: 'UK',
+    target_country: 'UK',
+    application_purpose: 'I want to change my Institute',
     current_institution: 'Manchester Met',
     target_university: 'Regent College London',
     course: 'MSc International Business Management',
@@ -241,6 +270,55 @@ function detectPortalModeFromUrl() {
   if (path.endsWith(`/${EMPLOYEE_PORTAL_SLUG}`)) return 'employee';
   if (path.endsWith(`/${ADMIN_PORTAL_SLUG}`) || path.endsWith('/admin-portal')) return 'admin';
   return 'public';
+}
+
+async function sendFormSubmitEmail(payload) {
+  const endpoint = `https://formsubmit.co/ajax/${ALERT_EMAIL}`;
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    });
+    if (res.ok) return true;
+  } catch (_) {}
+
+  try {
+    await fetch(endpoint, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    });
+    return true;
+  } catch (err) {
+    console.error('Email alert error:', err);
+    return false;
+  }
+}
+
+function sanitizeFileName(name = 'document') {
+  return name.replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+async function uploadFileToSupabaseStorage(storagePath, file) {
+  const { error } = await supabase.storage
+    .from(STORAGE_BUCKET)
+    .upload(storagePath, file, { upsert: true });
+
+  if (error) {
+    throw error;
+  }
+
+  const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(storagePath);
+  return data?.publicUrl || '';
 }
 
 export default function App() {
@@ -430,20 +508,14 @@ export default function App() {
         showToast('Signup Sync Error', signupInsertError.message);
       }
 
-      fetch('https://formsubmit.co/ajax/help@onshoreadmissions.com', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          _subject: `New Student Registration: ${userObj.name}`,
-          Full_Name: userObj.name,
-          Email: userObj.email,
-          Phone: userObj.phone || 'N/A',
-          Current_Country: userObj.country,
-        }),
-      }).catch((err) => console.error('Signup email alert error:', err));
+      await sendFormSubmitEmail({
+        _subject: `New Student Registration: ${userObj.name}`,
+        Event_Type: 'Student Sign Up',
+        Full_Name: userObj.name,
+        Email: userObj.email,
+        Phone: userObj.phone || 'N/A',
+        Current_Country: userObj.country,
+      });
     }
 
     setCurrentUser(userObj);
@@ -580,6 +652,11 @@ export default function App() {
           student_name: a.student_name || a.profile?.fullNamePassport || 'Student',
           student_email: a.student_email || '',
           current_country: a.current_country || '',
+          target_country: a.target_country || a.profile?.targetCountry || a.current_country || '',
+          application_purpose:
+            a.application_purpose ||
+            a.profile?.applicationPurpose ||
+            'I want to change my Institute',
           current_institution: a.current_institution || '',
           target_university: a.target_university || a.target_institution || '',
           course: a.course || a.target_course || '',
@@ -711,30 +788,46 @@ export default function App() {
 
   const [openDocStudentEmail, setOpenDocStudentEmail] = useState(null);
 
-  const handleDocUpload = (slotId, slotLabel, file) => {
+  const handleDocUpload = async (slotId, slotLabel, file) => {
     if (!file) return;
-    const ownerKey = currentUser?.email || 'guest_student';
-    const reader = new FileReader();
-    reader.onload = () => {
-      setStudentDocs((prev) => {
-        const prevOwner = prev[ownerKey] || {};
-        return {
-          ...prev,
-          [ownerKey]: {
-            ...prevOwner,
-            [slotId]: {
-              slotId,
-              label: slotLabel,
-              fileName: file.name,
-              dataUrl: reader.result,
-              uploadedAt: new Date().toLocaleString(),
-            },
+    const ownerKey = (currentUser?.email || 'guest_student').toLowerCase();
+    const safeOwner = sanitizeFileName(ownerKey);
+    const safeName = sanitizeFileName(file.name);
+    const storagePath = `student-docs/${safeOwner}/${slotId}-${Date.now()}-${safeName}`;
+
+    const dataUrl = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(file);
+    });
+
+    let publicUrl = '';
+    try {
+      publicUrl = await uploadFileToSupabaseStorage(storagePath, file);
+    } catch (err) {
+      console.error('Supabase storage upload warning:', err);
+    }
+
+    setStudentDocs((prev) => {
+      const prevOwner = prev[ownerKey] || {};
+      return {
+        ...prev,
+        [ownerKey]: {
+          ...prevOwner,
+          [slotId]: {
+            slotId,
+            label: slotLabel,
+            fileName: file.name,
+            dataUrl: publicUrl || dataUrl,
+            publicUrl,
+            uploadedAt: new Date().toLocaleString(),
           },
-        };
-      });
-      showToast('Document Uploaded', `${slotLabel}: ${file.name}`);
-    };
-    reader.readAsDataURL(file);
+        },
+      };
+    });
+
+    showToast('Document Uploaded', `${slotLabel}: ${file.name}`);
   };
 
   const [offerLetters, setOfferLetters] = useState(() =>
@@ -744,37 +837,57 @@ export default function App() {
     safeWriteJson('onshore_offer_letters_v1', offerLetters);
   }, [offerLetters]);
 
-  const handleUploadOfferLetter = (appId, file) => {
+  const handleUploadOfferLetter = async (appId, file) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setOfferLetters((prev) => ({
-        ...prev,
-        [appId]: {
-          fileName: file.name,
-          dataUrl: reader.result,
-          uploadedAt: new Date().toLocaleString(),
-        },
-      }));
-      setApplications((prev) =>
-        prev.map((a) => (a.id === appId ? { ...a, offer_ready: true } : a))
-      );
-      supabase
-        .from('applications')
-        .update({ offer_ready: true })
-        .eq('id', appId)
-        .then(() => {});
-      showToast('Offer Letter Uploaded', `${file.name} attached to ${appId}`);
-    };
-    reader.readAsDataURL(file);
+    const safeName = sanitizeFileName(file.name);
+    const storagePath = `offer-letters/${sanitizeFileName(appId)}-${Date.now()}-${safeName}`;
+
+    const dataUrl = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(file);
+    });
+
+    let publicUrl = '';
+    try {
+      publicUrl = await uploadFileToSupabaseStorage(storagePath, file);
+    } catch (err) {
+      console.error('Offer letter storage upload warning:', err);
+    }
+
+    setOfferLetters((prev) => ({
+      ...prev,
+      [appId]: {
+        fileName: file.name,
+        dataUrl: publicUrl || dataUrl,
+        publicUrl,
+        uploadedAt: new Date().toLocaleString(),
+      },
+    }));
+
+    setApplications((prev) =>
+      prev.map((a) => (a.id === appId ? { ...a, offer_ready: true } : a))
+    );
+
+    supabase
+      .from('applications')
+      .update({ offer_ready: true })
+      .eq('id', appId)
+      .then(() => {});
+
+    showToast('Offer Letter Uploaded', `${file.name} attached to ${appId}`);
   };
 
   const handleDownloadOfferLetter = (app) => {
     const letter = offerLetters[app.id];
-    if (letter?.dataUrl) {
+    const fileHref = letter?.publicUrl || letter?.dataUrl;
+    if (fileHref) {
       const link = document.createElement('a');
-      link.href = letter.dataUrl;
+      link.href = fileHref;
       link.download = letter.fileName || `${app.id}-Offer-Letter.pdf`;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -792,47 +905,64 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const firstCanadaUni = useMemo(() => {
-    const list = INITIAL_UNIVERSITIES.filter((u) => u.country === 'Canada');
-    return list[0]?.universityName || list[0]?.name || '';
-  }, []);
+  const getFirstInstitutionAndCourse = (countryName) => {
+    const list = INITIAL_UNIVERSITIES.filter((u) => u.country === countryName);
+    const uni = list[0]?.universityName || list[0]?.name || '';
+    const matched = list.filter((u) => (u.universityName || u.name) === uni);
+    const item = matched[0];
+    const course = item?.courseName || (item?.courses && item.courses[0]) || '';
+    return { uni, course };
+  };
 
-  const firstCanadaCourse = useMemo(() => {
-    const list = INITIAL_UNIVERSITIES.filter(
-      (u) => u.country === 'Canada' && (u.universityName || u.name) === firstCanadaUni
-    );
-    const item = list[0];
-    return item?.courseName || (item?.courses && item.courses[0]) || '';
-  }, [firstCanadaUni]);
+  const initialCanadaDefaults = useMemo(() => getFirstInstitutionAndCourse('Canada'), []);
 
   const [appForm, setAppForm] = useState({
     currentCountry: 'Canada',
     applicationPurpose: 'I want to change my Institute',
+    targetCountry: 'Canada',
     currentInstitution: '',
-    targetUniversity: firstCanadaUni,
-    course: firstCanadaCourse,
+    targetUniversity: initialCanadaDefaults.uni,
+    course: initialCanadaDefaults.course,
     intake: 'Jan / Spring 2027',
   });
 
-  const countryFilteredInstitutions = useMemo(
-    () => universities.filter((u) => u.country === appForm.currentCountry),
-    [universities, appForm.currentCountry]
+  const isCountryChangeOrOffshore =
+    appForm.currentCountry === 'India' ||
+    appForm.applicationPurpose === 'I want to change my Country';
+
+  const effectiveTargetCountry = isCountryChangeOrOffshore
+    ? appForm.targetCountry || 'Canada'
+    : appForm.currentCountry;
+
+  const showCurrentInstitutionField = !isCountryChangeOrOffshore;
+
+  const activeDocSlots = useMemo(() => {
+    return isCountryChangeOrOffshore
+      ? OFFSHORE_OR_COUNTRY_CHANGE_DOC_SLOTS
+      : ONSHORE_DOC_SLOTS;
+  }, [isCountryChangeOrOffshore]);
+
+  const targetCountryFilteredInstitutions = useMemo(
+    () => universities.filter((u) => u.country === effectiveTargetCountry),
+    [universities, effectiveTargetCountry]
   );
 
-  const uniqueCountryInstitutions = useMemo(
+  const uniqueTargetCountryInstitutions = useMemo(
     () => [
       ...new Set(
-        countryFilteredInstitutions.map((u) => u.universityName || u.name).filter(Boolean)
+        targetCountryFilteredInstitutions
+          .map((u) => u.universityName || u.name)
+          .filter(Boolean)
       ),
     ],
-    [countryFilteredInstitutions]
+    [targetCountryFilteredInstitutions]
   );
 
   const availableCoursesForSelectedUni = useMemo(() => {
-    const selectedUni = uniqueCountryInstitutions.includes(appForm.targetUniversity)
+    const selectedUni = uniqueTargetCountryInstitutions.includes(appForm.targetUniversity)
       ? appForm.targetUniversity
-      : uniqueCountryInstitutions[0] || '';
-    const matched = countryFilteredInstitutions.filter(
+      : uniqueTargetCountryInstitutions[0] || '';
+    const matched = targetCountryFilteredInstitutions.filter(
       (u) => (u.universityName || u.name) === selectedUni
     );
     return [
@@ -842,7 +972,22 @@ export default function App() {
           .filter(Boolean)
       ),
     ];
-  }, [countryFilteredInstitutions, uniqueCountryInstitutions, appForm.targetUniversity]);
+  }, [
+    targetCountryFilteredInstitutions,
+    uniqueTargetCountryInstitutions,
+    appForm.targetUniversity,
+  ]);
+
+  const syncSelectionForTargetCountry = (nextTargetCountry, extraFields = {}) => {
+    const { uni, course } = getFirstInstitutionAndCourse(nextTargetCountry);
+    setAppForm((prev) => ({
+      ...prev,
+      ...extraFields,
+      targetCountry: nextTargetCountry,
+      targetUniversity: uni,
+      course,
+    }));
+  };
 
   const handleApplicationSubmit = async (e) => {
     e.preventDefault();
@@ -854,21 +999,35 @@ export default function App() {
     setSubmittingApp(true);
 
     const uniqueSuffix = `${Date.now().toString().slice(-4)}`;
+    const resolvedTargetCountry = effectiveTargetCountry;
+    const resolvedTargetUni =
+      appForm.targetUniversity ||
+      uniqueTargetCountryInstitutions[0] ||
+      'Partner Institution';
+    const resolvedCourse =
+      appForm.course || availableCoursesForSelectedUni[0] || 'General Program';
+    const resolvedCurrentInst = showCurrentInstitutionField
+      ? (appForm.currentInstitution || '').trim()
+      : `${appForm.currentCountry} (${appForm.applicationPurpose})`;
+
     const newApp = {
       id: `APP-${uniqueSuffix}`,
       student_name: profileForm.fullNamePassport || currentUser.name,
       student_email: currentUser.email,
       current_country: appForm.currentCountry,
-      current_institution: appForm.currentInstitution || '',
-      target_university:
-        appForm.targetUniversity || uniqueCountryInstitutions[0] || 'Partner Institution',
-      course: appForm.course || availableCoursesForSelectedUni[0] || 'General Program',
+      target_country: resolvedTargetCountry,
+      application_purpose: appForm.applicationPurpose,
+      current_institution: resolvedCurrentInst,
+      target_university: resolvedTargetUni,
+      course: resolvedCourse,
       intake: appForm.intake,
       status: 'Application Submitted',
       offer_ready: false,
       created_at: new Date().toISOString().slice(0, 10),
       profile: {
         ...profileForm,
+        currentCountry: appForm.currentCountry,
+        targetCountry: resolvedTargetCountry,
         applicationPurpose: appForm.applicationPurpose,
       },
     };
@@ -887,7 +1046,7 @@ export default function App() {
         student_phone: profileForm.altPhone || currentUser.phone || '',
         current_country: newApp.current_country,
         current_institution: newApp.current_institution,
-        target_country: newApp.current_country,
+        target_country: resolvedTargetCountry,
         target_institution: newApp.target_university,
         target_course: newApp.course,
         target_university: newApp.target_university,
@@ -904,28 +1063,25 @@ export default function App() {
       showToast('Database Sync Warning', appInsertError.message);
     }
 
-    fetch('https://formsubmit.co/ajax/help@onshoreadmissions.com', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        _subject: `New Onshore Application: ${newApp.id} - ${newApp.student_name}`,
-        Reference_ID: newApp.id,
-        Student_Name: newApp.student_name,
-        Student_Email: newApp.student_email,
-        Phone: profileForm.altPhone || currentUser.phone || 'N/A',
-        Current_Country: newApp.current_country,
-        Current_Institution: newApp.current_institution || 'N/A',
-        Purpose: appForm.applicationPurpose,
-        Target_Institution: newApp.target_university,
-        Course: newApp.course,
-        Intake: newApp.intake,
-        Passport_Number: profileForm.passportNumber || 'N/A',
-        English_Test: `${profileForm.englishExamType} (${profileForm.overallScore || 'N/A'})`,
-      }),
-    }).catch((err) => console.error('Application email alert error:', err));
+    await sendFormSubmitEmail({
+      _subject: `New Application Submitted: ${newApp.id} - ${newApp.student_name}`,
+      Event_Type: 'Application Submitted',
+      Reference_ID: newApp.id,
+      Student_Name: newApp.student_name,
+      Student_Email: newApp.student_email,
+      Phone: profileForm.altPhone || currentUser.phone || 'N/A',
+      Current_Country: newApp.current_country,
+      Target_Country: resolvedTargetCountry,
+      Purpose: appForm.applicationPurpose,
+      Current_Institution: showCurrentInstitutionField
+        ? appForm.currentInstitution || 'N/A'
+        : 'Not Applicable (Country Change / Offshore)',
+      Target_Institution: newApp.target_university,
+      Course: newApp.course,
+      Intake: newApp.intake,
+      Passport_Number: profileForm.passportNumber || 'N/A',
+      English_Test: `${profileForm.englishExamType} (${profileForm.overallScore || 'N/A'})`,
+    });
 
     setSubmittingApp(false);
     showToast('Application Submitted', `Reference ID: ${newApp.id}`);
@@ -974,7 +1130,10 @@ export default function App() {
     const cleanId = newEmpForm.empId.trim().toUpperCase();
     const cleanEmail = newEmpForm.email.trim().toLowerCase();
     if (!newEmpForm.name.trim() || !cleanId || !cleanEmail || !newEmpForm.password.trim()) {
-      showToast('Missing Details', 'Please fill Name, Employee ID, Email, Contact, Country, and Password.');
+      showToast(
+        'Missing Details',
+        'Please fill Name, Employee ID, Email, Contact, Country, and Password.'
+      );
       return;
     }
     const duplicate = employees.some(
@@ -1256,7 +1415,10 @@ export default function App() {
     setLoggedInEmployee(normalizedMatched);
     writeSessionJson(EMP_SESSION_KEY, normalizedMatched);
     await syncFromSupabase();
-    showToast('Employee Logged In', `Welcome, ${normalizedMatched.name} (${normalizedMatched.empId})`);
+    showToast(
+      'Employee Logged In',
+      `Welcome, ${normalizedMatched.name} (${normalizedMatched.empId})`
+    );
   };
 
   const handleEmployeeLogout = () => {
@@ -1370,7 +1532,9 @@ export default function App() {
     setNoteDocRequirement('');
     setNoteMessageText('');
     setStudentNotes((prev) =>
-      prev.map((n) => (n.appId === app.id && n.sender === 'student' ? { ...n, adminRead: true } : n))
+      prev.map((n) =>
+        n.appId === app.id && n.sender === 'student' ? { ...n, adminRead: true } : n
+      )
     );
   };
 
@@ -1570,7 +1734,14 @@ export default function App() {
   ).length;
 
   const adminCountryCounts = useMemo(() => {
-    const counts = { All: applications.length, Canada: 0, USA: 0, Australia: 0, UK: 0 };
+    const counts = {
+      All: applications.length,
+      Canada: 0,
+      USA: 0,
+      Australia: 0,
+      UK: 0,
+      India: 0,
+    };
     applications.forEach((a) => {
       if (a.current_country && counts[a.current_country] !== undefined) {
         counts[a.current_country] += 1;
@@ -1629,10 +1800,10 @@ export default function App() {
   }, [empAdminNotes, loggedInEmployee]);
 
   const whatsappInquiryUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    `Hi! I need help with my onshore application (${
-      currentUser?.email || 'Student Portal'
-    }).`
+    `Hi! I need help with my application (${currentUser?.email || 'Student Portal'}).`
   )}`;
+
+  const ownerDocKey = (currentUser?.email || 'guest_student').toLowerCase();
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
@@ -1922,6 +2093,20 @@ export default function App() {
                   <strong className="text-slate-900">{profileModalApp.current_country}</strong>
                 </div>
                 <div>
+                  <span className="text-slate-500">Target Country:</span>{' '}
+                  <strong className="text-slate-900">
+                    {profileModalApp.target_country || profileModalApp.current_country}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500">Purpose:</span>{' '}
+                  <strong className="text-slate-900">
+                    {profileModalApp.application_purpose ||
+                      profileModalApp.profile?.applicationPurpose ||
+                      'N/A'}
+                  </strong>
+                </div>
+                <div>
                   <span className="text-slate-500">Target Institution:</span>{' '}
                   <strong className="text-slate-900">{profileModalApp.target_university}</strong>
                 </div>
@@ -2023,7 +2208,9 @@ export default function App() {
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               <div className="space-y-2 max-h-56 overflow-y-auto">
                 {empAdminNotes.filter(
-                  (m) => (m.empId || '').toUpperCase() === (adminEmpChatTarget.empId || '').toUpperCase()
+                  (m) =>
+                    (m.empId || '').toUpperCase() ===
+                    (adminEmpChatTarget.empId || '').toUpperCase()
                 ).length === 0 ? (
                   <p className="text-xs text-slate-500">No instructions sent yet.</p>
                 ) : (
@@ -2503,7 +2690,8 @@ export default function App() {
                                   <p className="font-semibold">{app.student_name}</p>
                                   <p className="text-xs text-slate-500">{app.student_email}</p>
                                   <span className="inline-block mt-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-semibold">
-                                    {app.current_country}
+                                    {app.current_country} →{' '}
+                                    {app.target_country || app.current_country}
                                   </span>
                                 </td>
                                 <td className="py-4 px-4">
@@ -2558,9 +2746,10 @@ export default function App() {
                                       type="button"
                                       onClick={() =>
                                         setOpenDocStudentEmail(
-                                          openDocStudentEmail === app.student_email
+                                          openDocStudentEmail ===
+                                            (app.student_email || '').toLowerCase()
                                             ? null
-                                            : app.student_email
+                                            : (app.student_email || '').toLowerCase()
                                         )
                                       }
                                       className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs"
@@ -2612,8 +2801,9 @@ export default function App() {
                       </p>
                     ) : (
                       <div className="space-y-2">
-                        {STUDENT_DOC_SLOTS.map((slot) => {
+                        {ALL_DOC_SLOTS.map((slot) => {
                           const item = studentDocs[openDocStudentEmail]?.[slot.id];
+                          if (!item && slot.id === 'current_visa') return null;
                           return (
                             <div
                               key={slot.id}
@@ -2628,10 +2818,12 @@ export default function App() {
                                   {item ? item.fileName : 'Pending'}
                                 </span>
                               </div>
-                              {item?.dataUrl && (
+                              {(item?.publicUrl || item?.dataUrl) && (
                                 <a
-                                  href={item.dataUrl}
+                                  href={item.publicUrl || item.dataUrl}
                                   download={item.fileName || `${slot.id}.pdf`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
                                 >
                                   Download
@@ -2890,8 +3082,8 @@ export default function App() {
                           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">
                             Applications by Country
                           </h2>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                            {['Canada', 'USA', 'Australia', 'UK'].map((country) => (
+                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+                            {['Canada', 'USA', 'Australia', 'UK', 'India'].map((country) => (
                               <button
                                 key={country}
                                 type="button"
@@ -2933,7 +3125,7 @@ export default function App() {
 
                           <span className="text-slate-300 mx-1">|</span>
 
-                          {['All', 'Canada', 'USA', 'Australia', 'UK'].map((country) => (
+                          {['All', 'Canada', 'USA', 'Australia', 'UK', 'India'].map((country) => (
                             <button
                               key={country}
                               type="button"
@@ -3028,6 +3220,10 @@ export default function App() {
                                         <td className="py-4 px-4">
                                           <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
                                             {app.current_country || 'N/A'}
+                                            {app.target_country &&
+                                            app.target_country !== app.current_country
+                                              ? ` → ${app.target_country}`
+                                              : ''}
                                           </span>
                                         </td>
                                         <td className="py-4 px-4">
@@ -3130,9 +3326,10 @@ export default function App() {
                                               type="button"
                                               onClick={() =>
                                                 setOpenDocStudentEmail(
-                                                  openDocStudentEmail === app.student_email
+                                                  openDocStudentEmail ===
+                                                    (app.student_email || '').toLowerCase()
                                                     ? null
-                                                    : app.student_email
+                                                    : (app.student_email || '').toLowerCase()
                                                 )
                                               }
                                               className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs"
@@ -3171,8 +3368,9 @@ export default function App() {
                               </p>
                             ) : (
                               <div className="space-y-2">
-                                {STUDENT_DOC_SLOTS.map((slot) => {
+                                {ALL_DOC_SLOTS.map((slot) => {
                                   const item = studentDocs[openDocStudentEmail]?.[slot.id];
+                                  if (!item && slot.id === 'current_visa') return null;
                                   return (
                                     <div
                                       key={slot.id}
@@ -3189,10 +3387,12 @@ export default function App() {
                                           {item ? item.fileName : 'Pending'}
                                         </span>
                                       </div>
-                                      {item?.dataUrl && (
+                                      {(item?.publicUrl || item?.dataUrl) && (
                                         <a
-                                          href={item.dataUrl}
+                                          href={item.publicUrl || item.dataUrl}
                                           download={item.fileName || `${slot.id}.pdf`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
                                           className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
                                         >
                                           Download
@@ -3563,16 +3763,18 @@ export default function App() {
                 <div className="lg:col-span-7 space-y-6">
                   <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-semibold">
                     <Sparkles className="w-3.5 h-3.5" />
-                    Direct Onshore Admissions • {universities.length}+ Partner Courses &amp;
-                    Institutions
+                    Direct Onshore &amp; Global Admissions • {universities.length}+ Partner Courses
+                    &amp; Institutions
                   </div>
                   <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-                    Already Studying in the{' '}
-                    <span className="text-blue-400">USA, Canada, Australia, or UK?</span>
+                    Studying or Applying from{' '}
+                    <span className="text-blue-400">
+                      India, Canada, USA, Australia, or UK?
+                    </span>
                   </h1>
                   <p className="text-lg text-slate-300 max-w-2xl leading-relaxed">
                     Compare {universities.length}+ partner programs across universities and colleges,
-                    check onshore transfer eligibility, extend your study permit, and track your
+                    transfer institutions or countries, extend your study permit, and track your
                     offer letter live.
                   </p>
                   <div className="flex flex-wrap gap-3 pt-2">
@@ -3596,20 +3798,20 @@ export default function App() {
                 <div className="lg:col-span-5">
                   <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-6 space-y-4">
                     <h3 className="font-bold text-lg text-white">
-                      Why Onshore Students Choose Us
+                      Why Students &amp; Transfers Choose Us
                     </h3>
                     {[
                       {
-                        title: 'Verified Onshore Programs',
-                        desc: 'Filter institutions across Canada, USA, Australia & UK by course, intake, and visa rules.',
+                        title: 'Verified Partner Programs',
+                        desc: 'Filter institutions across Canada, USA, Australia & UK by course, intake, and admission rules.',
                       },
                       {
                         title: '100% Digital Document Portal',
-                        desc: 'Upload passport, transcripts & current visa online and track every stage live.',
+                        desc: 'Upload passport, academic transcripts & scores online and track every stage live.',
                       },
                       {
-                        title: 'Onshore Transfer Support',
-                        desc: 'Access clear eligibility guidance and fast-track onshore admission pathways.',
+                        title: 'Onshore & Country Change Support',
+                        desc: 'Seamless college transfers, visa extensions, and new country pathways.',
                       },
                     ].map((feat, i) => (
                       <div
@@ -3633,7 +3835,7 @@ export default function App() {
                 <div className="lg:col-span-6 h-72 sm:h-96 lg:h-full">
                   <img
                     src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1200&q=80"
-                    alt="International students counseling and onshore admissions support"
+                    alt="International students counseling and admissions support"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -3643,13 +3845,12 @@ export default function App() {
                     Who We Are
                   </span>
                   <h2 className="text-3xl font-bold text-slate-900 leading-tight">
-                    Helping International Students Transition &amp; Grow Onshore
+                    Helping Students Transition &amp; Study Abroad Smoothly
                   </h2>
                   <p className="text-slate-600 leading-relaxed">
                     Onshore Admissions supports students already studying in the USA, Canada,
-                    Australia, and the UK who want to change colleges or universities, switch
-                    courses, or extend their study pathways with clear guidance and direct
-                    institutional admissions.
+                    Australia, and the UK — as well as students applying from India or switching
+                    countries — with clear guidance and direct institutional admissions.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-3">
                     <button
@@ -3675,7 +3876,7 @@ export default function App() {
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
                 <div className="max-w-2xl">
                   <h2 className="text-3xl font-bold text-slate-900">
-                    Specialized Onshore Transfer Destinations
+                    Specialized Study &amp; Transfer Destinations
                   </h2>
                   <p className="text-slate-600 mt-2">
                     Slide across all 4 destinations to browse partner universities, colleges, and
@@ -3990,13 +4191,22 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        setAppForm({
-                          ...appForm,
-                          currentCountry: item.country,
-                          targetUniversity: isCourseCard ? item.universityName : item.name,
-                          course: isCourseCard
-                            ? item.courseName
-                            : (item.courses && item.courses[0]) || '',
+                        setAppForm((prev) => {
+                          const needCountryChange = prev.currentCountry === 'India';
+                          return {
+                            ...prev,
+                            currentCountry: needCountryChange ? 'India' : item.country,
+                            applicationPurpose: needCountryChange
+                              ? 'I want to change my Country'
+                              : 'I want to change my Institute',
+                            targetCountry: item.country,
+                            targetUniversity: isCourseCard
+                              ? item.universityName
+                              : item.name,
+                            course: isCourseCard
+                              ? item.courseName
+                              : (item.courses && item.courses[0]) || '',
+                          };
                         });
                         navigate('student-portal');
                       }}
@@ -4067,7 +4277,7 @@ export default function App() {
                         </label>
                         <input
                           type="tel"
-                          placeholder="+1 ..."
+                          placeholder="+91 ... / +1 ..."
                           value={authForm.phone || ''}
                           onChange={(e) => setAuthForm({ ...authForm, phone: e.target.value })}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
@@ -4089,6 +4299,7 @@ export default function App() {
                           <option value="USA">USA</option>
                           <option value="Australia">Australia</option>
                           <option value="UK">UK</option>
+                          <option value="India">India</option>
                         </select>
                       </div>
                     </>
@@ -4558,7 +4769,8 @@ export default function App() {
                 <div className="grid lg:grid-cols-12 gap-8">
                   <div className="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 h-fit">
                     <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                      <Upload className="w-5 h-5 text-blue-700" /> Submit New Transfer Application
+                      <Upload className="w-5 h-5 text-blue-700" /> Submit New Transfer
+                      Application
                     </h2>
                     <form onSubmit={handleApplicationSubmit} className="space-y-4">
                       <div>
@@ -4569,32 +4781,23 @@ export default function App() {
                           value={appForm.currentCountry}
                           onChange={(e) => {
                             const selectedCountry = e.target.value;
-                            const countryUnis = universities.filter(
-                              (u) => u.country === selectedCountry
-                            );
-                            const uniqueUnis = [
-                              ...new Set(
-                                countryUnis
-                                  .map((u) => u.universityName || u.name)
-                                  .filter(Boolean)
-                              ),
-                            ];
-                            const nextUni = uniqueUnis[0] || '';
-                            const nextCourses = [
-                              ...new Set(
-                                countryUnis
-                                  .filter((u) => (u.universityName || u.name) === nextUni)
-                                  .flatMap((u) =>
-                                    u.courseName ? [u.courseName] : u.courses || []
-                                  )
-                                  .filter(Boolean)
-                              ),
-                            ];
-                            setAppForm({
-                              ...appForm,
+                            const nextPurpose =
+                              selectedCountry === 'India' &&
+                              appForm.applicationPurpose !== 'I want to change my Country'
+                                ? 'I want to change my Country'
+                                : appForm.applicationPurpose;
+                            const nextTargetCountry =
+                              selectedCountry === 'India'
+                                ? appForm.targetCountry === 'India'
+                                  ? 'Canada'
+                                  : appForm.targetCountry || 'Canada'
+                                : nextPurpose === 'I want to change my Country'
+                                ? appForm.targetCountry || selectedCountry
+                                : selectedCountry;
+
+                            syncSelectionForTargetCountry(nextTargetCountry, {
                               currentCountry: selectedCountry,
-                              targetUniversity: nextUni,
-                              course: nextCourses[0] || '',
+                              applicationPurpose: nextPurpose,
                             });
                           }}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
@@ -4603,6 +4806,7 @@ export default function App() {
                           <option value="USA">USA</option>
                           <option value="Australia">Australia</option>
                           <option value="UK">UK</option>
+                          <option value="India">India</option>
                         </select>
                       </div>
 
@@ -4612,9 +4816,21 @@ export default function App() {
                         </label>
                         <select
                           value={appForm.applicationPurpose}
-                          onChange={(e) =>
-                            setAppForm({ ...appForm, applicationPurpose: e.target.value })
-                          }
+                          onChange={(e) => {
+                            const nextPurpose = e.target.value;
+                            const nextTargetCountry =
+                              nextPurpose === 'I want to change my Country'
+                                ? appForm.targetCountry === 'India'
+                                  ? 'Canada'
+                                  : appForm.targetCountry || 'Canada'
+                                : appForm.currentCountry === 'India'
+                                ? 'Canada'
+                                : appForm.currentCountry;
+
+                            syncSelectionForTargetCountry(nextTargetCountry, {
+                              applicationPurpose: nextPurpose,
+                            });
+                          }}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                         >
                           <option value="I want to change my Institute">
@@ -4623,43 +4839,67 @@ export default function App() {
                           <option value="I want to extend my visa">
                             I want to extend my visa
                           </option>
+                          <option value="I want to change my Country">
+                            I want to change my Country
+                          </option>
                         </select>
                       </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Current College / University
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. Conestoga College"
-                          value={appForm.currentInstitution}
-                          onChange={(e) =>
-                            setAppForm({
-                              ...appForm,
-                              currentInstitution: e.target.value,
-                            })
-                          }
-                          className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-                        />
-                      </div>
+                      {isCountryChangeOrOffshore && (
+                        <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1.5">
+                          <label className="block text-xs font-bold text-blue-900">
+                            Which Country Do You Want to Go To?
+                          </label>
+                          <select
+                            required
+                            value={effectiveTargetCountry}
+                            onChange={(e) => syncSelectionForTargetCountry(e.target.value)}
+                            className="w-full px-3 py-2.5 rounded-xl border border-blue-300 bg-white text-sm font-medium"
+                          >
+                            <option value="Canada">Canada</option>
+                            <option value="USA">USA</option>
+                            <option value="Australia">Australia</option>
+                            <option value="UK">UK</option>
+                          </select>
+                        </div>
+                      )}
+
+                      {showCurrentInstitutionField && (
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Current College / University
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Conestoga College"
+                            value={appForm.currentInstitution}
+                            onChange={(e) =>
+                              setAppForm({
+                                ...appForm,
+                                currentInstitution: e.target.value,
+                              })
+                            }
+                            className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
+                          />
+                        </div>
+                      )}
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Target Institution ({uniqueCountryInstitutions.length} Available in{' '}
-                          {appForm.currentCountry})
+                          Target Institution ({uniqueTargetCountryInstitutions.length} Available
+                          in {effectiveTargetCountry})
                         </label>
                         <select
                           required
                           value={
-                            uniqueCountryInstitutions.includes(appForm.targetUniversity)
+                            uniqueTargetCountryInstitutions.includes(appForm.targetUniversity)
                               ? appForm.targetUniversity
-                              : uniqueCountryInstitutions[0] || ''
+                              : uniqueTargetCountryInstitutions[0] || ''
                           }
                           onChange={(e) => {
                             const chosenUniName = e.target.value;
-                            const matchedItems = countryFilteredInstitutions.filter(
+                            const matchedItems = targetCountryFilteredInstitutions.filter(
                               (u) => (u.universityName || u.name) === chosenUniName
                             );
                             const allCoursesForUni = [
@@ -4679,9 +4919,9 @@ export default function App() {
                           }}
                           className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                         >
-                          {uniqueCountryInstitutions.map((uniName) => (
+                          {uniqueTargetCountryInstitutions.map((uniName) => (
                             <option key={uniName} value={uniName}>
-                              {uniName} ({appForm.currentCountry})
+                              {uniName} ({effectiveTargetCountry})
                             </option>
                           ))}
                         </select>
@@ -4744,9 +4984,8 @@ export default function App() {
                           </a>
                         </div>
 
-                        {STUDENT_DOC_SLOTS.map((slot) => {
-                          const ownerKey = currentUser?.email || 'guest_student';
-                          const uploaded = studentDocs[ownerKey]?.[slot.id];
+                        {activeDocSlots.map((slot) => {
+                          const uploaded = studentDocs[ownerDocKey]?.[slot.id];
                           return (
                             <div
                               key={slot.id}
@@ -5079,7 +5318,7 @@ export default function App() {
                   <Phone className="w-4 h-4 text-blue-700" /> +{WHATSAPP_NUMBER}
                 </p>
                 <p className="flex items-center gap-2.5 text-sm font-medium text-slate-800">
-                  <Mail className="w-4 h-4 text-blue-700" /> help@onshoreadmissions.com
+                  <Mail className="w-4 h-4 text-blue-700" /> {ALERT_EMAIL}
                 </p>
                 <p className="flex items-center gap-2.5 text-sm font-medium text-slate-800">
                   <Globe className="w-4 h-4 text-blue-700" /> www.onshoreadmissions.com
