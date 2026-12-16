@@ -1,20 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import {
-  Globe,
   GraduationCap,
   ShieldCheck,
-  FileText,
   UserCheck,
   Upload,
   Download,
   CheckCircle2,
-  Clock,
   Building2,
   ArrowRight,
   Lock,
   LogOut,
-  Users,
   Briefcase,
   Search,
   ChevronRight,
@@ -22,20 +18,10 @@ import {
   Sparkles,
   Check,
   X,
-  Mail,
-  Phone,
-  MapPin,
-  FileCheck,
   Plus,
   Send,
-  Layers,
-  Award,
-  BookOpen,
 } from 'lucide-react';
-import {
-  INSTITUTIONS_BY_COUNTRY,
-  COURSES_BY_COUNTRY,
-} from './universitiesData';
+import { UNIVERSITIES_DATA } from './universitiesData';
 
 // ============================================================================
 // SUPABASE CONFIGURATION
@@ -115,8 +101,48 @@ function safeWriteJson(key, value) {
 }
 
 // ============================================================================
-// INITIAL SEED DATA
+// FALLBACK COURSES (IF NOT PRESENT IN UNIVERSITIES_DATA)
 // ============================================================================
+const DEFAULT_COURSES_BY_COUNTRY = {
+  Canada: [
+    'Post-Graduate Diploma in Project Management',
+    'Post-Graduate Diploma in Global Business Management',
+    'Post-Graduate Certificate in Supply Chain Management',
+    'Post-Graduate Certificate in Human Resources Management',
+    'Post-Graduate Certificate in Cybersecurity & Threat Management',
+    'Diploma in Computer Programming & Analysis',
+    'Master of Business Administration (MBA)',
+    'Master of Engineering (MEng)',
+  ],
+  USA: [
+    'MS in Computer Science (STEM)',
+    'MS in Data Science & Business Analytics (STEM)',
+    'MS in Information Systems & Management (STEM)',
+    'MS in Artificial Intelligence & Machine Learning (STEM)',
+    'MS in Cybersecurity & Information Assurance (STEM)',
+    'BS in Computer Science (Transfer / Freshman)',
+    'Associate of Science (Community College Transfer)',
+  ],
+  Australia: [
+    'Master of Information Technology (MIT)',
+    'Master of Data Science & Analytics',
+    'Master of Cybersecurity',
+    'Master of Business Information Systems (MBIS)',
+    'Master of Professional Accounting (MPA)',
+    'Bachelor of Information Technology (BIT)',
+    'Diploma of Leadership and Management (VET)',
+  ],
+  UK: [
+    'MSc in International Business Management (with Placement)',
+    'MSc in Data Science & Artificial Intelligence',
+    'MSc in Cyber Security & Digital Forensics',
+    'MSc in Project Management',
+    'MSc in Supply Chain Management & Global Logistics',
+    'BSc (Hons) Computer Science',
+    'BA (Hons) Business Management',
+  ],
+};
+
 const INITIAL_EMPLOYEES = [
   {
     id: 'EMP-101',
@@ -155,7 +181,7 @@ export default function App() {
     country: 'Canada',
     password: '',
   });
-  const [authLoading, setAuthLoading] = useState(false);
+  const [authLoading] = useState(false);
 
   // Student Profile State
   const [profileUpdated, setProfileUpdated] = useState(() =>
@@ -189,7 +215,7 @@ export default function App() {
     course: '',
     intake: 'September 2026',
   });
-  const [submittingApp, setSubmittingApp] = useState(false);
+  const [submittingApp] = useState(false);
 
   // Applications & Staff State
   const [applications, setApplications] = useState(() =>
@@ -284,6 +310,46 @@ export default function App() {
     loadRemoteApplications();
   }, []);
 
+  // Build Institutions & Courses map from UNIVERSITIES_DATA safely
+  const { institutionsByCountry, coursesByCountry } = useMemo(() => {
+    const instMap = {
+      Canada: [],
+      USA: [],
+      Australia: [],
+      UK: [],
+    };
+    const courseMap = {
+      Canada: [...DEFAULT_COURSES_BY_COUNTRY.Canada],
+      USA: [...DEFAULT_COURSES_BY_COUNTRY.USA],
+      Australia: [...DEFAULT_COURSES_BY_COUNTRY.Australia],
+      UK: [...DEFAULT_COURSES_BY_COUNTRY.UK],
+    };
+
+    const rawList = Array.isArray(UNIVERSITIES_DATA) ? UNIVERSITIES_DATA : [];
+    rawList.forEach((item) => {
+      const country = item?.country;
+      if (!country || !instMap[country]) return;
+
+      const uniName = item.universityName || item.name;
+      if (uniName && !instMap[country].includes(uniName)) {
+        instMap[country].push(uniName);
+      }
+
+      if (item.courseName && !courseMap[country].includes(item.courseName)) {
+        courseMap[country].push(item.courseName);
+      }
+      if (Array.isArray(item.courses)) {
+        item.courses.forEach((c) => {
+          if (c && !courseMap[country].includes(c)) {
+            courseMap[country].push(c);
+          }
+        });
+      }
+    });
+
+    return { institutionsByCountry: instMap, coursesByCountry: courseMap };
+  }, []);
+
   // Derived Country / Purpose Logic
   const isCountryChange =
     appForm.applicationPurpose === 'Country Change (Study in Another Country)' ||
@@ -308,21 +374,18 @@ export default function App() {
     appForm.currentCountry !== 'India' &&
     appForm.applicationPurpose !== 'Country Change (Study in Another Country)';
 
-  const safeInstitutionsByCountry = INSTITUTIONS_BY_COUNTRY || {};
-  const safeCoursesByCountry = COURSES_BY_COUNTRY || {};
-
   const uniqueTargetCountryInstitutions = useMemo(() => {
-    const list = safeInstitutionsByCountry[effectiveTargetCountry] || [];
+    const list = institutionsByCountry[effectiveTargetCountry] || [];
     return Array.from(new Set(list));
-  }, [safeInstitutionsByCountry, effectiveTargetCountry]);
+  }, [institutionsByCountry, effectiveTargetCountry]);
 
   const availableCoursesForSelectedUni = useMemo(() => {
-    return safeCoursesByCountry[effectiveTargetCountry] || [];
-  }, [safeCoursesByCountry, effectiveTargetCountry]);
+    return coursesByCountry[effectiveTargetCountry] || [];
+  }, [coursesByCountry, effectiveTargetCountry]);
 
   useEffect(() => {
-    const instList = safeInstitutionsByCountry[effectiveTargetCountry] || [];
-    const courseList = safeCoursesByCountry[effectiveTargetCountry] || [];
+    const instList = institutionsByCountry[effectiveTargetCountry] || [];
+    const courseList = coursesByCountry[effectiveTargetCountry] || [];
     setAppForm((prev) => ({
       ...prev,
       targetCountry: effectiveTargetCountry,
@@ -333,7 +396,7 @@ export default function App() {
         ? prev.course
         : courseList[0] || '',
     }));
-  }, [effectiveTargetCountry, safeInstitutionsByCountry, safeCoursesByCountry]);
+  }, [effectiveTargetCountry, institutionsByCountry, coursesByCountry]);
 
   // ============================================================================
   // HANDLERS: INSTANT AUTH (ZERO WAIT)
@@ -725,60 +788,61 @@ export default function App() {
   }, [applications, selectedStaffId]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 flex flex-col font-sans">
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-3.5 rounded-2xl shadow-2xl border border-slate-700 flex items-start gap-3">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 sm:max-w-sm bg-slate-900 text-white px-4 py-3.5 rounded-2xl shadow-2xl border border-slate-700 flex items-start gap-3">
           <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-          <div className="text-sm">
-            <p className="font-semibold text-white">{toast.title}</p>
-            <p className="text-slate-300 text-xs mt-0.5">{toast.message}</p>
+          <div className="text-sm min-w-0">
+            <p className="font-semibold text-white break-words">{toast.title}</p>
+            <p className="text-slate-300 text-xs mt-0.5 break-words">{toast.message}</p>
           </div>
         </div>
       )}
 
+      {/* MOBILE-FRIENDLY STICKY HEADER */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:h-16 flex flex-wrap items-center justify-between gap-2">
           <button
             onClick={() => setActiveView('home')}
-            className="flex items-center gap-2.5 text-left group"
+            className="flex items-center gap-2 text-left group shrink-0"
           >
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm group-hover:bg-blue-700 transition">
-              <GraduationCap className="w-5 h-5" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm group-hover:bg-blue-700 transition">
+              <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div>
-              <span className="font-bold text-slate-900 tracking-tight text-base sm:text-lg block leading-none">
+              <span className="font-bold text-slate-900 tracking-tight text-sm sm:text-lg block leading-none">
                 Onshore Admissions
               </span>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Canada • USA • Australia • UK
+              <span className="text-[10px] sm:text-[11px] text-slate-500 font-medium">
+                Canada • USA • Aus • UK
               </span>
             </div>
           </button>
 
-          <nav className="flex items-center gap-1.5 sm:gap-2">
+          <nav className="flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
             <button
               onClick={() => setActiveView('home')}
-              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
                 activeView === 'home'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              Overview
+              Home
             </button>
             <button
               onClick={() => setActiveView('student')}
-              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
                 activeView === 'student'
                   ? 'bg-blue-600 text-white'
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              Student Portal
+              Student
             </button>
             <button
               onClick={() => setActiveView('employee')}
-              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
                 activeView === 'employee'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:bg-slate-100'
@@ -788,7 +852,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setActiveView('admin')}
-              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${
                 activeView === 'admin'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:bg-slate-100'
@@ -800,31 +864,32 @@ export default function App() {
         </div>
       </header>
 
+      {/* ==================================================================== */}
+      {/* HOME VIEW                                                            */}
+      {/* ==================================================================== */}
       {activeView === 'home' && (
         <main className="flex-1">
-          <section className="bg-gradient-to-b from-slate-950 via-slate-900 to-blue-950 text-white py-16 sm:py-24 px-4">
-            <div className="max-w-6xl mx-auto grid lg:grid-cols-12 gap-10 items-center">
-              <div className="lg:col-span-7 space-y-6">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-xs font-medium">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Direct Institutional Transfers, Study Extensions & Country Changes
+          <section className="bg-gradient-to-b from-slate-950 via-slate-900 to-blue-950 text-white py-12 sm:py-24 px-4">
+            <div className="max-w-6xl mx-auto grid lg:grid-cols-12 gap-8 sm:gap-10 items-center">
+              <div className="lg:col-span-7 space-y-5 sm:space-y-6">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-[11px] sm:text-xs font-medium">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  <span>Onshore Transfers, Extensions & Country Changes</span>
                 </div>
-                <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-                  Seamless College & University Admissions Across{' '}
+                <h1 className="text-2xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+                  College & University Admissions Across{' '}
                   <span className="text-blue-400">
                     Canada, USA, Australia & UK
                   </span>
                 </h1>
-                <p className="text-slate-300 text-base sm:text-lg max-w-2xl leading-relaxed">
-                  Already studying abroad and looking to switch institutions,
-                  extend your program, or transfer to another country? Submit
-                  your profile online, upload documents securely, and receive
-                  verified offer letters directly in your student portal.
+                <p className="text-slate-300 text-sm sm:text-lg max-w-2xl leading-relaxed">
+                  Apply onshore or from India to switch institutions, extend
+                  studies, or change countries with fast digital processing.
                 </p>
-                <div className="flex flex-wrap gap-3 pt-2">
+                <div className="flex flex-col sm:flex-row gap-3 pt-1">
                   <button
                     onClick={() => setActiveView('student')}
-                    className="px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center gap-2 shadow-lg shadow-blue-600/25 transition"
+                    className="w-full sm:w-auto justify-center px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center gap-2 shadow-lg shadow-blue-600/25 transition"
                   >
                     Launch Student Portal
                     <ArrowRight className="w-4 h-4" />
@@ -834,19 +899,19 @@ export default function App() {
                       setAuthMode('signup');
                       setActiveView('student');
                     }}
-                    className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm transition"
+                    className="w-full sm:w-auto justify-center px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm transition"
                   >
                     Create Free Account
                   </button>
                 </div>
               </div>
 
-              <div className="lg:col-span-5 bg-white/5 backdrop-blur border border-white/10 rounded-3xl p-6 sm:p-8 space-y-5">
-                <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-emerald-400" />
+              <div className="lg:col-span-5 bg-white/5 backdrop-blur border border-white/10 rounded-3xl p-5 sm:p-8 space-y-4 sm:space-y-5">
+                <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
                   Why Students Apply With Us
                 </h2>
-                <div className="space-y-4 text-sm">
+                <div className="space-y-3.5 text-xs sm:text-sm">
                   <div className="flex items-start gap-3">
                     <div className="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-300 flex items-center justify-center shrink-0 font-bold">
                       1
@@ -856,8 +921,8 @@ export default function App() {
                         Onshore College & University Transfers
                       </p>
                       <p className="text-slate-300 text-xs mt-0.5">
-                        Switch DLI colleges or universities in Canada, USA,
-                        Australia, or UK with fast-track offer letters.
+                        Switch institutions in Canada, USA, Australia, or UK
+                        smoothly.
                       </p>
                     </div>
                   </div>
@@ -870,8 +935,8 @@ export default function App() {
                         Study Permit & Visa Extensions
                       </p>
                       <p className="text-slate-300 text-xs mt-0.5">
-                        Enroll in accredited post-graduate diplomas, Master’s,
-                        or top-up programs before your current permit expires.
+                        Enroll in next-level diplomas, Master’s, or degree
+                        programs on time.
                       </p>
                     </div>
                   </div>
@@ -881,11 +946,11 @@ export default function App() {
                     </div>
                     <div>
                       <p className="font-semibold text-white">
-                        Cross-Border Country Change & Offshore
+                        Country Change & Offshore Applications
                       </p>
                       <p className="text-slate-300 text-xs mt-0.5">
-                        Apply from India or transfer between Canada, USA,
-                        Australia, and the UK in one unified dashboard.
+                        Apply from India or move between destinations in one
+                        portal.
                       </p>
                     </div>
                   </div>
@@ -894,49 +959,48 @@ export default function App() {
             </div>
           </section>
 
-          <section className="max-w-6xl mx-auto px-4 py-14">
-            <div className="text-center max-w-2xl mx-auto mb-10">
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
-                250+ Partner Colleges & Universities
+          <section className="max-w-6xl mx-auto px-4 py-12">
+            <div className="text-center max-w-2xl mx-auto mb-8">
+              <h2 className="text-xl sm:text-3xl font-bold text-slate-900">
+                Partner Colleges & Universities
               </h2>
-              <p className="text-slate-600 text-sm mt-2">
-                Select your destination inside the Student Portal to browse
-                verified public colleges, polytechnics, and universities.
+              <p className="text-slate-600 text-xs sm:text-sm mt-1.5">
+                Browse verified institutions inside the Student Portal.
               </p>
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               {[
                 {
                   country: 'Canada',
-                  count: '80+ DLIs',
-                  desc: 'Ontario, BC, Alberta, Nova Scotia & Manitoba public colleges & universities.',
+                  count: `${institutionsByCountry.Canada.length} Institutions`,
+                  desc: 'Public colleges, polytechnics & universities across Canada.',
                 },
                 {
                   country: 'USA',
-                  count: '70+ Institutions',
-                  desc: 'STEM Master’s universities, transfer pathways & community colleges.',
+                  count: `${institutionsByCountry.USA.length} Institutions`,
+                  desc: 'STEM Master’s universities & community colleges.',
                 },
                 {
                   country: 'Australia',
-                  count: '45+ Institutions',
-                  desc: 'Group of Eight, metropolitan universities & VET diplomas.',
+                  count: `${institutionsByCountry.Australia.length} Institutions`,
+                  desc: 'Universities & VET diploma providers across Australia.',
                 },
                 {
                   country: 'UK',
-                  count: '55+ Universities',
-                  desc: '1-year Master’s with placement, top-up degrees & London campuses.',
+                  count: `${institutionsByCountry.UK.length} Institutions`,
+                  desc: 'UK universities & career-focused degree programs.',
                 },
               ].map((item) => (
                 <div
                   key={item.country}
-                  className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                  className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between"
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="font-bold text-lg text-slate-900">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <span className="font-bold text-base text-slate-900">
                         {item.country}
                       </span>
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700">
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700">
                         {item.count}
                       </span>
                     </div>
@@ -946,7 +1010,7 @@ export default function App() {
                   </div>
                   <button
                     onClick={() => setActiveView('student')}
-                    className="mt-5 text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                    className="mt-4 text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
                   >
                     Apply for {item.country}{' '}
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -958,11 +1022,14 @@ export default function App() {
         </main>
       )}
 
+      {/* ==================================================================== */}
+      {/* STUDENT PORTAL                                                       */}
+      {/* ==================================================================== */}
       {activeView === 'student' && (
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 sm:py-10">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-10">
           {!currentUser ? (
-            <div className="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8">
-              <div className="flex p-1 bg-slate-100 rounded-xl mb-6">
+            <div className="max-w-md mx-auto bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-8">
+              <div className="flex p-1 bg-slate-100 rounded-xl mb-5">
                 <button
                   type="button"
                   onClick={() => setAuthMode('login')}
@@ -987,7 +1054,7 @@ export default function App() {
                 </button>
               </div>
 
-              <form onSubmit={handleAuthSubmit} className="space-y-4">
+              <form onSubmit={handleAuthSubmit} className="space-y-3.5">
                 {authMode === 'signup' && (
                   <>
                     <div>
@@ -1083,37 +1150,37 @@ export default function App() {
               </form>
             </div>
           ) : (
-            <div className="space-y-8">
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+            <div className="space-y-6 sm:space-y-8">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">
                     Student Dashboard
                   </span>
-                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+                  <h1 className="text-lg sm:text-2xl font-bold text-slate-900 truncate">
                     Welcome, {currentUser.name}
                   </h1>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {currentUser.email} • Current Location: {currentUser.country}
+                  <p className="text-xs text-slate-500 truncate">
+                    {currentUser.email} • {currentUser.country}
                   </p>
                 </div>
                 <button
                   onClick={handleLogout}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5"
+                  className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" /> Sign Out
                 </button>
               </div>
 
-              <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-                <div className="flex items-center justify-between">
+              {/* STEP 1: PROFILE */}
+              <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                      <UserCheck className="w-5 h-5 text-blue-600" />
-                      Step 1: Student Profile & Academic Details
+                      <UserCheck className="w-5 h-5 text-blue-600 shrink-0" />
+                      <span>Step 1: Student Profile</span>
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Complete your passport and academic details once before
-                      submitting applications.
+                      Save your details before submitting an application.
                     </p>
                   </div>
                   {profileUpdated && (
@@ -1125,7 +1192,7 @@ export default function App() {
 
                 <form
                   onSubmit={handleProfileSave}
-                  className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
                 >
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1290,10 +1357,10 @@ export default function App() {
                       className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                     />
                   </div>
-                  <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-2">
+                  <div className="sm:col-span-2 lg:col-span-3 flex justify-end pt-1">
                     <button
                       type="submit"
-                      className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition"
+                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition"
                     >
                       Save & Verify Profile
                     </button>
@@ -1301,22 +1368,22 @@ export default function App() {
                 </form>
               </section>
 
-              <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+              {/* STEP 2: APPLICATION FORM */}
+              <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <Building2 className="w-5 h-5 text-blue-600" />
-                    Step 2: Submit Admission Application
+                    <Building2 className="w-5 h-5 text-blue-600 shrink-0" />
+                    <span>Step 2: Submit Admission Application</span>
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Choose your current location, purpose (College Change,
-                    Study Extension, or Country Change), and destination
-                    institution.
+                    Select country, purpose, target institution, course, and
+                    intake.
                   </p>
                 </div>
 
                 <form
                   onSubmit={handleApplicationSubmit}
-                  className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"
                 >
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1479,21 +1546,21 @@ export default function App() {
                     </select>
                   </div>
 
-                  <div className="sm:col-span-2 lg:col-span-3 flex items-center justify-between pt-2">
+                  <div className="sm:col-span-2 lg:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                     {!profileUpdated ? (
                       <p className="text-xs text-amber-700 font-medium flex items-center gap-1.5">
-                        <AlertCircle className="w-4 h-4" />
-                        Please save Step 1 (Profile) above before submitting.
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>Save Step 1 (Profile) above before submitting.</span>
                       </p>
                     ) : (
                       <span className="text-xs text-slate-500">
-                        Direct submission to Admissions Desk
+                        Instant submission • Saved to Supabase & Admin email
                       </span>
                     )}
                     <button
                       type="submit"
                       disabled={!profileUpdated}
-                      className={`px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                      className={`w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition ${
                         profileUpdated
                           ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'
                           : 'bg-slate-200 text-slate-500 cursor-not-allowed'
@@ -1505,16 +1572,17 @@ export default function App() {
                 </form>
               </section>
 
+              {/* STEP 3: MY APPLICATIONS & DOCUMENTS */}
               <section className="space-y-4">
                 <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                  Step 3: My Applications & Document Vault (
+                  Step 3: My Applications & Documents (
                   {myStudentApplications.length})
                 </h2>
 
                 {myStudentApplications.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 text-center text-xs sm:text-sm text-slate-500">
                     No applications submitted yet. Complete Step 1 and Step 2
-                    above to start your admission file.
+                    above.
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -1522,15 +1590,33 @@ export default function App() {
                       const docsForApp = studentDocs[app.id] || {};
                       const offerForApp = offerLetters[app.id];
                       const notesForApp = docRequests[app.id] || [];
+                      const isOffshoreOrCountryChange =
+                        app.current_country === 'India' ||
+                        app.application_purpose ===
+                          'Country Change (Study in Another Country)';
+
+                      const docList = isOffshoreOrCountryChange
+                        ? [
+                            'Passport Copy',
+                            'Academic Transcripts (10th, 12th & Last Qualification)',
+                            'English Test / IELTS / PTE',
+                            'Refusal Letter (If Any)',
+                          ]
+                        : [
+                            'Passport Copy',
+                            'Academic Transcripts',
+                            'English Test / MOI',
+                            'Current Visa / Study Permit',
+                          ];
 
                       return (
                         <div
                           key={app.id}
-                          className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5"
+                          className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4"
                         >
-                          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
-                            <div>
-                              <div className="flex items-center gap-2">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
                                   {app.id}
                                 </span>
@@ -1538,11 +1624,11 @@ export default function App() {
                                   {app.status}
                                 </span>
                               </div>
-                              <h3 className="text-base font-bold text-slate-900 mt-2">
+                              <h3 className="text-sm sm:text-base font-bold text-slate-900 mt-2 break-words">
                                 {app.target_university}
                               </h3>
-                              <p className="text-xs text-slate-600 mt-0.5">
-                                {app.course} • Intake: {app.intake} •{' '}
+                              <p className="text-xs text-slate-600 mt-0.5 break-words">
+                                {app.course} • {app.intake} •{' '}
                                 {app.current_country} → {app.target_country}
                               </p>
                             </div>
@@ -1553,23 +1639,25 @@ export default function App() {
                                 target="_blank"
                                 rel="noreferrer"
                                 download={offerForApp.name}
-                                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 shadow-sm"
+                                className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 shadow-sm shrink-0"
                               >
-                                <Download className="w-4 h-4" />
-                                Download Offer Letter ({offerForApp.name})
+                                <Download className="w-4 h-4 shrink-0" />
+                                <span className="truncate">
+                                  Offer Letter ({offerForApp.name})
+                                </span>
                               </a>
                             )}
                           </div>
 
                           {notesForApp.length > 0 && (
-                            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 space-y-1.5">
+                            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
                               <p className="text-xs font-bold text-amber-900">
-                                Counsellor Document Requests / Notes:
+                                Counsellor Notes:
                               </p>
                               {notesForApp.map((n) => (
                                 <p
                                   key={n.id}
-                                  className="text-xs text-amber-800"
+                                  className="text-xs text-amber-800 break-words"
                                 >
                                   • {n.text} ({n.date})
                                 </p>
@@ -1577,56 +1665,46 @@ export default function App() {
                             </div>
                           )}
 
-                          <div>
-                            <p className="text-xs font-bold text-slate-700 mb-2.5">
-                              Upload Required Documents (PDF / JPG / PNG):
-                            </p>
-                            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                              {[
-                                'Passport Copy',
-                                'Academic Transcripts',
-                                'English Test / MOI',
-                                'Current Visa / Study Permit',
-                              ].map((docLabel) => {
-                                const uploaded = docsForApp[docLabel];
-                                return (
-                                  <div
-                                    key={docLabel}
-                                    className="border border-slate-200 rounded-xl p-3 bg-slate-50 flex flex-col justify-between gap-2"
-                                  >
-                                    <div>
-                                      <p className="text-xs font-semibold text-slate-800">
-                                        {docLabel}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            {docList.map((docLabel) => {
+                              const uploaded = docsForApp[docLabel];
+                              return (
+                                <div
+                                  key={docLabel}
+                                  className="border border-slate-200 rounded-xl p-3 bg-slate-50 flex flex-col justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-slate-800 break-words">
+                                      {docLabel}
+                                    </p>
+                                    {uploaded ? (
+                                      <p className="text-[11px] text-emerald-700 font-medium mt-1 truncate">
+                                        ✓ {uploaded.name}
                                       </p>
-                                      {uploaded ? (
-                                        <p className="text-[11px] text-emerald-700 font-medium mt-1 truncate">
-                                          ✓ {uploaded.name}
-                                        </p>
-                                      ) : (
-                                        <p className="text-[11px] text-slate-400 mt-1">
-                                          Not uploaded yet
-                                        </p>
-                                      )}
-                                    </div>
-                                    <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700">
-                                      <Upload className="w-3.5 h-3.5" />
-                                      {uploaded ? 'Replace File' : 'Upload'}
-                                      <input
-                                        type="file"
-                                        className="hidden"
-                                        onChange={(e) =>
-                                          handleStudentDocUpload(
-                                            app.id,
-                                            docLabel,
-                                            e.target.files?.[0]
-                                          )
-                                        }
-                                      />
-                                    </label>
+                                    ) : (
+                                      <p className="text-[11px] text-slate-400 mt-1">
+                                        Not uploaded
+                                      </p>
+                                    )}
                                   </div>
-                                );
-                              })}
-                            </div>
+                                  <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium text-slate-700">
+                                    <Upload className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{uploaded ? 'Replace' : 'Upload'}</span>
+                                    <input
+                                      type="file"
+                                      className="hidden"
+                                      onChange={(e) =>
+                                        handleStudentDocUpload(
+                                          app.id,
+                                          docLabel,
+                                          e.target.files?.[0]
+                                        )
+                                      }
+                                    />
+                                  </label>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       );
@@ -1639,19 +1717,19 @@ export default function App() {
         </main>
       )}
 
+      {/* ==================================================================== */}
+      {/* EMPLOYEE / STAFF PORTAL                                              */}
+      {/* ==================================================================== */}
       {activeView === 'employee' && (
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-8">
           {!staffUnlocked ? (
-            <div className="max-w-sm mx-auto bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 text-center space-y-4">
+            <div className="max-w-sm mx-auto bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center mx-auto">
                 <Briefcase className="w-6 h-6" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">
                 Admissions Staff Login
               </h2>
-              <p className="text-xs text-slate-500">
-                Enter your staff passcode to access assigned student files.
-              </p>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1679,21 +1757,20 @@ export default function App() {
               </form>
             </div>
           ) : (
-            <div className="space-y-6">
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-5">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-xl font-bold text-slate-900">
+                  <h1 className="text-lg sm:text-xl font-bold text-slate-900">
                     Counsellor Workspace
                   </h1>
                   <p className="text-xs text-slate-500">
-                    Manage assigned applications, request documents, and
-                    upload offer letters.
+                    Manage assigned applications & offer letters.
                   </p>
                 </div>
                 <select
                   value={selectedStaffId}
                   onChange={(e) => setSelectedStaffId(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white font-medium"
+                  className="w-full sm:w-auto px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white font-medium"
                 >
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -1704,7 +1781,7 @@ export default function App() {
               </div>
 
               {assignedStaffApplications.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs sm:text-sm text-slate-500">
                   No applications assigned to this counsellor yet.
                 </div>
               ) : (
@@ -1712,17 +1789,17 @@ export default function App() {
                   {assignedStaffApplications.map((app) => (
                     <div
                       key={app.id}
-                      className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
+                      className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
                           <span className="text-xs font-bold text-blue-600">
                             {app.id}
                           </span>
-                          <h3 className="text-base font-bold text-slate-900">
+                          <h3 className="text-sm sm:text-base font-bold text-slate-900 break-words">
                             {app.student_name} ({app.student_email})
                           </h3>
-                          <p className="text-xs text-slate-600">
+                          <p className="text-xs text-slate-600 break-words">
                             {app.target_university} — {app.course}
                           </p>
                         </div>
@@ -1741,7 +1818,7 @@ export default function App() {
                           </select>
                           <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5">
                             <Upload className="w-3.5 h-3.5" />
-                            Upload Offer Letter
+                            <span>Upload Offer</span>
                             <input
                               type="file"
                               className="hidden"
@@ -1756,10 +1833,10 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="flex gap-2">
+                      <div className="flex flex-col sm:flex-row gap-2">
                         <input
                           type="text"
-                          placeholder="Request missing document or send update to student..."
+                          placeholder="Request missing document or send note..."
                           value={requestNoteDrafts[app.id] || ''}
                           onChange={(e) =>
                             setRequestNoteDrafts({
@@ -1771,7 +1848,7 @@ export default function App() {
                         />
                         <button
                           onClick={() => handleSendDocRequest(app.id)}
-                          className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
+                          className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5"
                         >
                           <Send className="w-3.5 h-3.5" /> Send Note
                         </button>
@@ -1785,20 +1862,19 @@ export default function App() {
         </main>
       )}
 
+      {/* ==================================================================== */}
+      {/* ADMIN PORTAL                                                         */}
+      {/* ==================================================================== */}
       {activeView === 'admin' && (
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
+        <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-8">
           {!adminUnlocked ? (
-            <div className="max-w-sm mx-auto bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 text-center space-y-4">
+            <div className="max-w-sm mx-auto bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mx-auto">
                 <Lock className="w-6 h-6" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">
                 Admin Control Center
               </h2>
-              <p className="text-xs text-slate-500">
-                Enter administrator passcode to manage all applications and
-                staff.
-              </p>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1826,48 +1902,48 @@ export default function App() {
               </form>
             </div>
           ) : (
-            <div className="space-y-8">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-5 rounded-2xl border border-slate-200">
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200">
                   <p className="text-xs text-slate-500 font-medium">
                     Total Applications
                   </p>
-                  <p className="text-2xl font-bold text-slate-900 mt-1">
+                  <p className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
                     {applications.length}
                   </p>
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200">
                   <p className="text-xs text-slate-500 font-medium">
                     Offer Letters Issued
                   </p>
-                  <p className="text-2xl font-bold text-emerald-600 mt-1">
+                  <p className="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">
                     {applications.filter((a) => a.offer_ready).length}
                   </p>
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200">
                   <p className="text-xs text-slate-500 font-medium">
                     Pending Assignment
                   </p>
-                  <p className="text-2xl font-bold text-amber-600 mt-1">
+                  <p className="text-xl sm:text-2xl font-bold text-amber-600 mt-1">
                     {applications.filter((a) => !a.assigned_to).length}
                   </p>
                 </div>
-                <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200">
                   <p className="text-xs text-slate-500 font-medium">
                     Active Counsellors
                   </p>
-                  <p className="text-2xl font-bold text-blue-600 mt-1">
+                  <p className="text-xl sm:text-2xl font-bold text-blue-600 mt-1">
                     {employees.length}
                   </p>
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-lg font-bold text-slate-900">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900">
                     All Student Applications
                   </h2>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <div className="relative">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                       <input
@@ -1875,13 +1951,13 @@ export default function App() {
                         placeholder="Search student, ID, uni..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs"
+                        className="w-full sm:w-56 pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs"
                       />
                     </div>
                     <select
                       value={countryFilter}
                       onChange={(e) => setCountryFilter(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                      className="w-full sm:w-auto px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
                     >
                       <option value="All">All Countries</option>
                       <option value="Canada">Canada</option>
@@ -1893,17 +1969,17 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
+                <div className="overflow-x-auto -mx-4 sm:mx-0">
+                  <table className="min-w-[780px] w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500">
-                        <th className="py-3 px-2">Ref ID</th>
-                        <th className="py-3 px-2">Student</th>
-                        <th className="py-3 px-2">Route & Purpose</th>
-                        <th className="py-3 px-2">Target Institution</th>
-                        <th className="py-3 px-2">Assign Staff</th>
-                        <th className="py-3 px-2">Status</th>
-                        <th className="py-3 px-2">Actions</th>
+                        <th className="py-3 px-3">Ref ID</th>
+                        <th className="py-3 px-3">Student</th>
+                        <th className="py-3 px-3">Route & Purpose</th>
+                        <th className="py-3 px-3">Target Institution</th>
+                        <th className="py-3 px-3">Assign Staff</th>
+                        <th className="py-3 px-3">Status</th>
+                        <th className="py-3 px-3">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1919,10 +1995,10 @@ export default function App() {
                       ) : (
                         filteredAllApplications.map((app) => (
                           <tr key={app.id} className="hover:bg-slate-50">
-                            <td className="py-3 px-2 font-bold text-slate-800">
+                            <td className="py-3 px-3 font-bold text-slate-800 whitespace-nowrap">
                               {app.id}
                             </td>
-                            <td className="py-3 px-2">
+                            <td className="py-3 px-3">
                               <p className="font-semibold text-slate-900">
                                 {app.student_name}
                               </p>
@@ -1930,7 +2006,7 @@ export default function App() {
                                 {app.student_email}
                               </p>
                             </td>
-                            <td className="py-3 px-2">
+                            <td className="py-3 px-3">
                               <p className="font-medium">
                                 {app.current_country} → {app.target_country}
                               </p>
@@ -1938,13 +2014,13 @@ export default function App() {
                                 {app.application_purpose}
                               </p>
                             </td>
-                            <td className="py-3 px-2">
+                            <td className="py-3 px-3">
                               <p className="font-medium text-slate-900">
                                 {app.target_university}
                               </p>
                               <p className="text-slate-500">{app.course}</p>
                             </td>
-                            <td className="py-3 px-2">
+                            <td className="py-3 px-3">
                               <select
                                 value={app.assigned_to || ''}
                                 onChange={(e) =>
@@ -1960,7 +2036,7 @@ export default function App() {
                                 ))}
                               </select>
                             </td>
-                            <td className="py-3 px-2">
+                            <td className="py-3 px-3">
                               <select
                                 value={app.status}
                                 onChange={(e) =>
@@ -1974,7 +2050,7 @@ export default function App() {
                                 <option>Offer Letter Issued</option>
                               </select>
                             </td>
-                            <td className="py-3 px-2">
+                            <td className="py-3 px-3 whitespace-nowrap">
                               <div className="flex items-center gap-2">
                                 <button
                                   onClick={() => setSelectedAppForDocs(app)}
@@ -2005,13 +2081,13 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-                <h2 className="text-lg font-bold text-slate-900">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
                   Admissions Counsellors Directory
                 </h2>
                 <form
                   onSubmit={handleAddEmployee}
-                  className="grid sm:grid-cols-4 gap-3"
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
                 >
                   <input
                     type="text"
@@ -2064,10 +2140,10 @@ export default function App() {
 
           {selectedAppForDocs && (
             <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-              <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+              <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div>
-                    <h3 className="font-bold text-slate-900">
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-slate-900 truncate">
                       Documents — {selectedAppForDocs.student_name}
                     </h3>
                     <p className="text-xs text-slate-500">
@@ -2076,7 +2152,7 @@ export default function App() {
                   </div>
                   <button
                     onClick={() => setSelectedAppForDocs(null)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100"
+                    className="p-1.5 rounded-lg hover:bg-slate-100 shrink-0"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -2087,9 +2163,8 @@ export default function App() {
                     studentDocs[selectedAppForDocs.id] || {}
                   ).length === 0 ? (
                     <p className="text-xs text-slate-500 py-4 text-center">
-                      No documents uploaded by student in this browser session
-                      yet. Check Supabase Storage → portal-documents bucket for
-                      cloud files.
+                      No documents uploaded yet. Check Supabase Storage →
+                      portal-documents bucket.
                     </p>
                   ) : (
                     Object.entries(
@@ -2097,13 +2172,13 @@ export default function App() {
                     ).map(([docType, fileObj]) => (
                       <div
                         key={docType}
-                        className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50"
+                        className="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50"
                       >
-                        <div>
-                          <p className="text-xs font-bold text-slate-800">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-800 truncate">
                             {docType}
                           </p>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-slate-500 truncate">
                             {fileObj.name}
                           </p>
                         </div>
@@ -2112,7 +2187,7 @@ export default function App() {
                           target="_blank"
                           rel="noreferrer"
                           download={fileObj.name}
-                          className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold flex items-center gap-1 shrink-0"
                         >
                           <Download className="w-3.5 h-3.5" /> Download
                         </a>
@@ -2126,7 +2201,7 @@ export default function App() {
         </main>
       )}
 
-      <footer className="bg-slate-950 text-slate-400 text-xs py-6 px-4 text-center border-t border-slate-900">
+      <footer className="bg-slate-950 text-slate-400 text-xs py-5 px-4 text-center border-t border-slate-900">
         © {new Date().getFullYear()} Onshore Admissions. All rights reserved.
       </footer>
     </div>
