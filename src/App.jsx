@@ -457,9 +457,8 @@ export default function App() {
     }
   }, [currentUser]);
 
-  const handleAuthSubmit = async (e) => {
+const handleAuthSubmit = async (e) => {
     e.preventDefault();
-    setAuthLoading(true);
     const cleanEmail = authForm.email.trim().toLowerCase();
     const derivedName =
       authMode === 'signup'
@@ -473,58 +472,63 @@ export default function App() {
       country: authForm.country || 'Canada',
     };
 
-    if (authMode === 'signup') {
-      try {
-        if (authForm.password) {
-          await supabase.auth.signUp({
-            email: cleanEmail,
-            password: authForm.password,
-            options: {
-              data: {
-                full_name: userObj.name,
-                phone: userObj.phone,
-                country: userObj.country,
-              },
-            },
-          });
-        }
-      } catch (_) {}
-
-      const { error: signupInsertError } = await supabase
-        .from('student_signups')
-        .insert([
-          {
-            full_name: userObj.name,
-            name: userObj.name,
-            email: userObj.email,
-            phone: userObj.phone,
-            country: userObj.country,
-            signup_mode: 'signup',
-          },
-        ]);
-
-      if (signupInsertError) {
-        console.error('Supabase student_signups insert error:', signupInsertError);
-        showToast('Signup Sync Error', signupInsertError.message);
-      }
-
-      await sendFormSubmitEmail({
-        _subject: `New Student Registration: ${userObj.name}`,
-        Event_Type: 'Student Sign Up',
-        Full_Name: userObj.name,
-        Email: userObj.email,
-        Phone: userObj.phone || 'N/A',
-        Current_Country: userObj.country,
-      });
-    }
-
     setCurrentUser(userObj);
     safeWriteJson('onshore_current_user_v1', userObj);
-    setAuthLoading(false);
     showToast(
       authMode === 'signup' ? 'Account Created' : 'Signed In',
       `Welcome, ${userObj.name}`
     );
+
+    if (authMode === 'signup') {
+      setAuthLoading(true);
+      try {
+        if (authForm.password) {
+          supabase.auth
+            .signUp({
+              email: cleanEmail,
+              password: authForm.password,
+              options: {
+                data: {
+                  full_name: userObj.name,
+                  phone: userObj.phone,
+                  country: userObj.country,
+                },
+              },
+            })
+            .catch(() => {});
+        }
+
+        supabase
+          .from('student_signups')
+          .insert([
+            {
+              full_name: userObj.name,
+              name: userObj.name,
+              email: userObj.email,
+              phone: userObj.phone,
+              country: userObj.country,
+              signup_mode: 'signup',
+            },
+          ])
+          .then(({ error: signupInsertError }) => {
+            if (signupInsertError) {
+              console.error('Supabase student_signups insert error:', signupInsertError);
+              showToast('Signup Sync Error', signupInsertError.message);
+            }
+          });
+
+        sendFormSubmitEmail({
+          _subject: `New Student Registration: ${userObj.name}`,
+          Event_Type: 'Student Sign Up',
+          Full_Name: userObj.name,
+          Email: userObj.email,
+          Phone: userObj.phone || 'N/A',
+          Current_Country: userObj.country,
+        }).catch(() => {});
+      } finally {
+        setAuthLoading(false);
+      }
+    }
   };
 
   const handleLogout = () => {
