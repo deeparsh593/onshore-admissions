@@ -945,10 +945,62 @@ const handleAuthSubmit = async (e) => {
       ? OFFSHORE_OR_COUNTRY_CHANGE_DOC_SLOTS
       : ONSHORE_DOC_SLOTS;
   }, [isCountryChangeOrOffshore]);
+  
+const [appProvinceFilter, setAppProvinceFilter] = useState('All');
+  const [appCityFilter, setAppCityFilter] = useState('All');
 
+  const getAppItemProvince = (u) => {
+    if (u?.province && String(u.province).trim()) {
+      return String(u.province).trim();
+    }
+    const parts = String(u?.location || '').split(',');
+    return parts.length > 1 ? parts[parts.length - 1].trim() : '';
+  };
+
+  const getAppItemCity = (u) => {
+    const firstPart = String(u?.location || '').split(',')[0] || '';
+    return firstPart.trim();
+  };
+
+  const appProvinceOptions = useMemo(() => {
+    const list = Array.isArray(universities) ? universities : [];
+    const countryMatches = effectiveTargetCountry
+      ? list.filter((u) => u.country === effectiveTargetCountry)
+      : list;
+    const set = new Set(
+      countryMatches.map((u) => getAppItemProvince(u)).filter(Boolean)
+    );
+    return ['All', ...Array.from(set)];
+  }, [universities, effectiveTargetCountry]);
+
+  const appCityOptions = useMemo(() => {
+    const list = Array.isArray(universities) ? universities : [];
+    const filtered = list.filter((u) => {
+      const countryOk = !effectiveTargetCountry || u.country === effectiveTargetCountry;
+      const provOk =
+        !appProvinceFilter ||
+        appProvinceFilter === 'All' ||
+        getAppItemProvince(u) === appProvinceFilter;
+      return countryOk && provOk;
+    });
+    const set = new Set(filtered.map((u) => getAppItemCity(u)).filter(Boolean));
+    return ['All', ...Array.from(set)];
+  }, [universities, effectiveTargetCountry, appProvinceFilter]);
   const targetCountryFilteredInstitutions = useMemo(
-    () => universities.filter((u) => u.country === effectiveTargetCountry),
-    [universities, effectiveTargetCountry]
+    () =>
+      (Array.isArray(universities) ? universities : []).filter((u) => {
+        const countryOk = !effectiveTargetCountry || u.country === effectiveTargetCountry;
+        const provOk =
+          !appProvinceFilter ||
+          appProvinceFilter === 'All' ||
+          getAppItemProvince(u) === appProvinceFilter;
+        const cityOk =
+          !appCityFilter ||
+          appCityFilter === 'All' ||
+          getAppItemCity(u) === appCityFilter;
+        return countryOk && provOk && cityOk;
+      }),
+    [universities, effectiveTargetCountry, appProvinceFilter, appCityFilter]
   );
 
   const uniqueTargetCountryInstitutions = useMemo(
@@ -4890,6 +4942,44 @@ const handleAuthSubmit = async (e) => {
                       )}
 
                       <div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Province / State
+                </label>
+                <select
+                  value={appProvinceFilter}
+                  onChange={(e) => {
+                    setAppProvinceFilter(e.target.value);
+                    setAppCityFilter('All');
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  {appProvinceOptions.map((prov) => (
+                    <option key={prov} value={prov}>
+                      {prov === 'All' ? `All Provinces (${effectiveTargetCountry})` : prov}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  City
+                </label>
+                <select
+                  value={appCityFilter}
+                  onChange={(e) => setAppCityFilter(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  {appCityOptions.map((city) => (
+                    <option key={city} value={city}>
+                      {city === 'All' ? 'All Cities' : city}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Target Institution ({uniqueTargetCountryInstitutions.length} Available
                           in {effectiveTargetCountry})
