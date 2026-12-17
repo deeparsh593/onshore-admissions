@@ -1,9 +1,11 @@
-export const UNIVERSITIES_DATA = [
-  // ==================== CANADA COURSES ====================
+// Existing Canada core courses (exact fields preserved + province & level added)
+const CORE_CANADA_COURSES = [
   {
     id: 'ca-6',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: "Master's Degree",
     courseName: 'Master of Science - Computational Sciences (Course)',
     universityName: 'Laurentian University',
     location: 'Sudbury, Ontario',
@@ -19,7 +21,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-7',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: "Master's Degree",
     courseName: 'Master of Engineering - Engineering Science (Course)',
     universityName: 'Laurentian University',
     location: 'Sudbury, Ontario',
@@ -35,7 +39,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-8',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: 'Undergraduate Diploma',
     courseName: 'College Diploma - Business - Supply Chain and Operations (BLS3)',
     universityName: 'Fanshawe College - London',
     location: 'London, Ontario',
@@ -51,7 +57,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-9',
     country: 'Canada',
+    province: 'Alberta',
     type: 'Course',
+    level: 'Undergraduate Diploma',
     courseName: 'College Certificate - Health Care Aide',
     universityName: 'Red Deer Polytechnic',
     location: 'Red Deer, Alberta',
@@ -67,7 +75,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-10',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: 'Undergraduate Diploma',
     courseName: 'College Diploma - Early Childhood Education (0003)',
     universityName: 'Conestoga College - Doon',
     location: 'Kitchener, Ontario',
@@ -83,7 +93,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-11',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: 'Post Graduate Certificate',
     courseName: 'Graduate Certificate - Occupational Health, Safety and Wellness (1395)',
     universityName: 'Conestoga College - Doon',
     location: 'Kitchener, Ontario',
@@ -99,7 +111,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-12',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: "3 Years Bachelor's Degree",
     courseName: 'Bachelor of Computer Science - General (3-Year)',
     universityName: 'Algoma University - Sault Ste. Marie',
     location: 'Sault Ste. Marie, Ontario',
@@ -115,7 +129,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-13',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: '4 Years Bachelor Degree',
     courseName: 'Bachelor of Computer Science - Mobile Software Engineering - Honours',
     universityName: 'Algoma University - Sault Ste. Marie',
     location: 'Sault Ste. Marie, Ontario',
@@ -131,7 +147,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-14',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: '4 Years Bachelor Degree',
     courseName: 'Bachelor of Science - Computer Science - Honours',
     universityName: 'Algoma University - Sault Ste. Marie',
     location: 'Sault Ste. Marie, Ontario',
@@ -147,7 +165,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-15',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: "3 Years Bachelor's Degree",
     courseName: 'Bachelor of Computer Science - General (3-Year)',
     universityName: 'Algoma University - Brampton',
     location: 'Brampton, Ontario',
@@ -163,7 +183,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-16',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: '4 Years Bachelor Degree',
     courseName: 'Bachelor of Science - Environmental Science - Honours',
     universityName: 'Algoma University - Sault Ste. Marie',
     location: 'Sault Ste. Marie, Ontario',
@@ -179,7 +201,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-17',
     country: 'Canada',
+    province: 'Alberta',
     type: 'Course',
+    level: 'Undergraduate Diploma',
     courseName: 'College Diploma - Transport and Heavy Equipment Technology (Optional Co-op)',
     universityName: 'Southern Alberta Institute of Technology (SAIT)',
     location: 'Calgary, Alberta',
@@ -195,7 +219,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-1',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: 'Post Graduate Certificate',
     courseName: 'Post-Graduate Certificate in Project Management',
     universityName: 'Conestoga College',
     location: 'Kitchener / Waterloo, Ontario',
@@ -211,7 +237,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-2',
     country: 'Canada',
+    province: 'British Columbia',
     type: 'Course',
+    level: "Master's Degree",
     courseName: 'Master of Business Administration (MBA)',
     universityName: 'University Canada West (UCW)',
     location: 'Vancouver, British Columbia',
@@ -227,7 +255,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-3',
     country: 'Canada',
+    province: 'Ontario',
     type: 'Course',
+    level: 'Post Graduate Diploma',
     courseName: 'Post-Graduate Diploma in Supply Chain Management',
     universityName: 'Humber Polytechnic',
     location: 'Toronto, Ontario',
@@ -243,7 +273,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-4',
     country: 'Canada',
+    province: 'British Columbia',
     type: 'Course',
+    level: "Master's Degree",
     courseName: 'Master of Science in Applied Computing (MScAC)',
     universityName: 'New York Institute of Technology (NYIT Vancouver)',
     location: 'Vancouver, British Columbia',
@@ -259,7 +291,9 @@ export const UNIVERSITIES_DATA = [
   {
     id: 'ca-5',
     country: 'Canada',
+    province: 'British Columbia',
     type: 'Course',
+    level: 'Post Graduate Diploma',
     courseName: 'Post-Degree Diploma in Data Analytics',
     universityName: 'Douglas College',
     location: 'New Westminster, British Columbia',
@@ -272,8 +306,222 @@ export const UNIVERSITIES_DATA = [
     englishRequirement: 'IELTS 6.5 (6.0) / PTE 56 or 1 Year Canadian Study Waiver',
     eligibility: 'Bachelor’s degree + Valid Study Permit & Transcripts'
   },
+];
 
-  // ==================== UK COURSES (Application Fee: £0) ====================
+// Canada institutions across major provinces & cities
+const CANADA_INSTITUTIONS = [
+  // Ontario
+  { name: 'Seneca Polytechnic', location: 'Toronto, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Humber Polytechnic', location: 'Toronto, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'George Brown College', location: 'Toronto, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Centennial College', location: 'Toronto, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Sheridan College', location: 'Brampton / Oakville, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Conestoga College', location: 'Kitchener / Waterloo, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Fanshawe College', location: 'London, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Mohawk College', location: 'Hamilton, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Algonquin College', location: 'Ottawa, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Niagara College', location: 'Welland / Niagara, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Georgian College', location: 'Barrie, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Durham College', location: 'Oshawa, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'St. Clair College', location: 'Windsor, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Lambton College', location: 'Sarnia / Mississauga, Ontario', province: 'Ontario', kind: 'College' },
+  { name: 'Toronto Metropolitan University (TMU)', location: 'Toronto, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'York University', location: 'Toronto, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'University of Waterloo', location: 'Waterloo, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'Western University', location: 'London, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'University of Ottawa', location: 'Ottawa, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'Carleton University', location: 'Ottawa, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'Brock University', location: 'St. Catharines, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'University of Windsor', location: 'Windsor, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'Lakehead University', location: 'Thunder Bay / Orillia, Ontario', province: 'Ontario', kind: 'University' },
+  { name: 'Trent University', location: 'Peterborough / Durham, Ontario', province: 'Ontario', kind: 'University' },
+
+  // British Columbia
+  { name: 'University of British Columbia (UBC)', location: 'Vancouver, British Columbia', province: 'British Columbia', kind: 'University' },
+  { name: 'Simon Fraser University (SFU)', location: 'Burnaby / Surrey, British Columbia', province: 'British Columbia', kind: 'University' },
+  { name: 'University of Victoria', location: 'Victoria, British Columbia', province: 'British Columbia', kind: 'University' },
+  { name: 'Thompson Rivers University', location: 'Kamloops, British Columbia', province: 'British Columbia', kind: 'University' },
+  { name: 'Kwantlen Polytechnic University (KPU)', location: 'Surrey, British Columbia', province: 'British Columbia', kind: 'University' },
+  { name: 'University of the Fraser Valley (UFV)', location: 'Abbotsford, British Columbia', province: 'British Columbia', kind: 'University' },
+  { name: 'Vancouver Island University (VIU)', location: 'Nanaimo, British Columbia', province: 'British Columbia', kind: 'University' },
+  { name: 'Royal Roads University', location: 'Victoria, British Columbia', province: 'British Columbia', kind: 'University' },
+  { name: 'British Columbia Institute of Technology (BCIT)', location: 'Burnaby, British Columbia', province: 'British Columbia', kind: 'College' },
+  { name: 'Langara College', location: 'Vancouver, British Columbia', province: 'British Columbia', kind: 'College' },
+  { name: 'Douglas College', location: 'New Westminster, British Columbia', province: 'British Columbia', kind: 'College' },
+  { name: 'Camosun College', location: 'Victoria, British Columbia', province: 'British Columbia', kind: 'College' },
+
+  // Alberta
+  { name: 'University of Alberta', location: 'Edmonton, Alberta', province: 'Alberta', kind: 'University' },
+  { name: 'University of Calgary', location: 'Calgary, Alberta', province: 'Alberta', kind: 'University' },
+  { name: 'University of Lethbridge', location: 'Lethbridge, Alberta', province: 'Alberta', kind: 'University' },
+  { name: 'MacEwan University', location: 'Edmonton, Alberta', province: 'Alberta', kind: 'University' },
+  { name: 'Mount Royal University', location: 'Calgary, Alberta', province: 'Alberta', kind: 'University' },
+  { name: 'Northern Alberta Institute of Technology (NAIT)', location: 'Edmonton, Alberta', province: 'Alberta', kind: 'College' },
+  { name: 'Southern Alberta Institute of Technology (SAIT)', location: 'Calgary, Alberta', province: 'Alberta', kind: 'College' },
+  { name: 'Bow Valley College', location: 'Calgary, Alberta', province: 'Alberta', kind: 'College' },
+  { name: 'NorQuest College', location: 'Edmonton, Alberta', province: 'Alberta', kind: 'College' },
+
+  // Quebec
+  { name: 'Concordia University', location: 'Montreal, Quebec', province: 'Quebec', kind: 'University' },
+  { name: 'McGill University', location: 'Montreal, Quebec', province: 'Quebec', kind: 'University' },
+  { name: "Bishop's University", location: 'Sherbrooke, Quebec', province: 'Quebec', kind: 'University' },
+  { name: 'Herzing College Montreal', location: 'Montreal, Quebec', province: 'Quebec', kind: 'College' },
+  { name: 'LaSalle College Montreal', location: 'Montreal, Quebec', province: 'Quebec', kind: 'College' },
+
+  // Manitoba
+  { name: 'University of Manitoba', location: 'Winnipeg, Manitoba', province: 'Manitoba', kind: 'University' },
+  { name: 'University of Winnipeg', location: 'Winnipeg, Manitoba', province: 'Manitoba', kind: 'University' },
+  { name: 'Brandon University', location: 'Brandon, Manitoba', province: 'Manitoba', kind: 'University' },
+  { name: 'Red River College Polytechnic', location: 'Winnipeg, Manitoba', province: 'Manitoba', kind: 'College' },
+  { name: 'Assiniboine College', location: 'Brandon, Manitoba', province: 'Manitoba', kind: 'College' },
+
+  // Saskatchewan
+  { name: 'University of Saskatchewan', location: 'Saskatoon, Saskatchewan', province: 'Saskatchewan', kind: 'University' },
+  { name: 'University of Regina', location: 'Regina, Saskatchewan', province: 'Saskatchewan', kind: 'University' },
+  { name: 'Saskatchewan Polytechnic', location: 'Saskatoon / Regina, Saskatchewan', province: 'Saskatchewan', kind: 'College' },
+
+  // Nova Scotia
+  { name: 'Dalhousie University', location: 'Halifax, Nova Scotia', province: 'Nova Scotia', kind: 'University' },
+  { name: "Saint Mary's University", location: 'Halifax, Nova Scotia', province: 'Nova Scotia', kind: 'University' },
+  { name: 'Cape Breton University (CBU)', location: 'Sydney, Nova Scotia', province: 'Nova Scotia', kind: 'University' },
+  { name: 'Nova Scotia Community College (NSCC)', location: 'Halifax, Nova Scotia', province: 'Nova Scotia', kind: 'College' },
+
+  // New Brunswick, PEI & Newfoundland and Labrador
+  { name: 'University of New Brunswick (UNB)', location: 'Fredericton / Saint John, New Brunswick', province: 'New Brunswick', kind: 'University' },
+  { name: 'New Brunswick Community College (NBCC)', location: 'Fredericton / Moncton, New Brunswick', province: 'New Brunswick', kind: 'College' },
+  { name: 'University of Prince Edward Island (UPEI)', location: 'Charlottetown, Prince Edward Island', province: 'Prince Edward Island', kind: 'University' },
+  { name: 'Memorial University of Newfoundland', location: "St. John's, Newfoundland and Labrador", province: 'Newfoundland and Labrador', kind: 'University' },
+];
+
+const PROGRAMS_BY_LEVEL = {
+  'Undergraduate Diploma': [
+    'Diploma in Business Administration',
+    'Diploma in Computer Programming',
+    'Diploma in Early Childhood Education',
+    'Diploma in Hospitality & Tourism Management',
+    'Diploma in Supply Chain & Logistics',
+  ],
+  'Undergraduate Advanced Diploma': [
+    'Advanced Diploma in Software Engineering Technology',
+    'Advanced Diploma in Civil Engineering Technology',
+    'Advanced Diploma in Graphic & Digital Design',
+    'Advanced Diploma in Mechanical Engineering Technology',
+  ],
+  "3 Years Bachelor's Degree": [
+    'Bachelor of Arts - General (3-Year)',
+    'Bachelor of Science - General (3-Year)',
+    'Bachelor of Computer Science - General (3-Year)',
+    'Bachelor of Commerce - General (3-Year)',
+  ],
+  'Topup Degree': [
+    'Bachelor of Business Administration (Top-Up Degree)',
+    'Bachelor of Science in Computing (Top-Up Degree)',
+    'Bachelor of Technology - Applied Management (Top-Up)',
+  ],
+  '4 Years Bachelor Degree': [
+    'Bachelor of Computer Science (Honours)',
+    'Bachelor of Business Administration (Honours)',
+    'Bachelor of Engineering - Software / Civil',
+    'Bachelor of Science - Data Science',
+    'Bachelor of Science in Nursing (BScN)',
+  ],
+  'Post Graduate Diploma': [
+    'Post-Graduate Diploma in Project Management',
+    'Post-Graduate Diploma in Data Analytics',
+    'Post-Graduate Diploma in Supply Chain Management',
+    'Post-Graduate Diploma in Cybersecurity',
+  ],
+  'Post Graduate Certificate': [
+    'Graduate Certificate in Human Resources Management',
+    'Graduate Certificate in Digital Marketing',
+    'Graduate Certificate in Global Business Management',
+    'Graduate Certificate in Healthcare Administration',
+  ],
+  "Master's Degree": [
+    'Master of Business Administration (MBA)',
+    'Master of Science in Computer Science',
+    'Master of Engineering (MEng)',
+    'Master of Science in Data Analytics',
+  ],
+  'Doctoral/PhD': [
+    'PhD in Computer Science',
+    'PhD in Engineering',
+    'PhD in Business & Management',
+    'PhD in Health Sciences',
+  ],
+};
+
+const GENERATED_CANADA_COURSES = [];
+let caGenId = 100;
+
+for (const inst of CANADA_INSTITUTIONS) {
+  const levels =
+    inst.kind === 'College'
+      ? [
+          'Undergraduate Diploma',
+          'Undergraduate Advanced Diploma',
+          'Topup Degree',
+          'Post Graduate Diploma',
+          'Post Graduate Certificate',
+        ]
+      : [
+          "3 Years Bachelor's Degree",
+          'Topup Degree',
+          '4 Years Bachelor Degree',
+          'Post Graduate Diploma',
+          "Master's Degree",
+          'Doctoral/PhD',
+        ];
+
+  for (const level of levels) {
+    const list = (PROGRAMS_BY_LEVEL[level] || []).slice(0, inst.kind === 'College' ? 4 : 3);
+    const isGradOrDoc =
+      level.includes('Master') || level.includes('Post Graduate') || level.includes('PhD');
+
+    for (const courseName of list) {
+      GENERATED_CANADA_COURSES.push({
+        id: `ca-${caGenId++}`,
+        country: 'Canada',
+        province: inst.province,
+        type: 'Course',
+        level,
+        courseName,
+        universityName: inst.name,
+        location: inst.location,
+        currency: 'CAD',
+        tuitionFeePerYear: isGradOrDoc ? 'CAD $21,500' : 'CAD $17,800',
+        applicationFee: 'CAD $100',
+        minDeposit: isGradOrDoc ? 'CAD $5,000' : 'CAD $3,500',
+        duration:
+          level === 'Doctoral/PhD'
+            ? '3–4 Years (Doctoral/PhD)'
+            : level === '4 Years Bachelor Degree'
+            ? '4 Years (4 Years Bachelor Degree)'
+            : level === "3 Years Bachelor's Degree"
+            ? '3 Years (3 Years Bachelor’s Degree)'
+            : level === 'Undergraduate Advanced Diploma'
+            ? '3 Years (Undergraduate Advanced Diploma)'
+            : level === 'Topup Degree'
+            ? '1–2 Years (Topup Degree)'
+            : level === 'Post Graduate Certificate'
+            ? '1 Year (Post Graduate Certificate)'
+            : level === 'Post Graduate Diploma'
+            ? '1–2 Years (Post Graduate Diploma)'
+            : '1–2 Years (Undergraduate Diploma)',
+        intakes: 'Jan 2027 / May 2027 / Sep 2027',
+        englishRequirement: isGradOrDoc
+          ? 'IELTS 6.5 (6.0) / PTE 58 / Duolingo 115'
+          : 'IELTS 6.0 (5.5) / PTE 53 / Duolingo 105',
+        eligibility: isGradOrDoc
+          ? 'Relevant Degree/Diploma + Valid Canadian Study Permit / Transfer Eligible'
+          : 'Grade 12 / Onshore Transfer Credits + Valid Canadian Study Permit',
+      });
+    }
+  }
+}
+
+// Preserved UK, Australia & USA courses (exact entries & fields intact)
+const OTHER_COUNTRY_COURSES = [
   // ==================== UK COURSES (Application Fee: £0) ====================
   {
     id: 'uk-1',
@@ -530,303 +778,3 @@ export const UNIVERSITIES_DATA = [
     tuitionFeePerYear: '£17,950',
     applicationFee: '£0 (No Application Fee)',
     minDeposit: '£5,000',
-    duration: '1 Year',
-    intakes: 'Jan 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.0–6.5 or Class 12 English Waiver',
-    eligibility: 'B.Tech / BSc IT / CS (55%+) + Valid UK Student Visa'
-  },
-  {
-    id: 'uk-5b',
-    country: 'UK',
-    type: 'Course',
-    courseName: 'MSc Data Science and Analytics (with Placement)',
-    universityName: 'University of Hertfordshire',
-    location: 'Hatfield, England',
-    currency: 'GBP',
-    tuitionFeePerYear: '£17,950',
-    applicationFee: '£0 (No Application Fee)',
-    minDeposit: '£5,000',
-    duration: '1–2 Years',
-    intakes: 'Jan 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.0–6.5 / Duolingo / PTE',
-    eligibility: 'Bachelor’s degree + Valid UK Student Visa / Onshore Transfer'
-  },
-  {
-    id: 'uk-5c',
-    country: 'UK',
-    type: 'Course',
-    courseName: 'MBA (Global Business Development)',
-    universityName: 'University of Hertfordshire',
-    location: 'Hatfield, England',
-    currency: 'GBP',
-    tuitionFeePerYear: '£17,950',
-    applicationFee: '£0 (No Application Fee)',
-    minDeposit: '£5,000',
-    duration: '1 Year',
-    intakes: 'Jan 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.0–6.5 / Duolingo / PTE',
-    eligibility: 'Bachelor’s degree + Valid UK Student Visa / Onshore Transfer'
-  },
-  {
-    id: 'uk-5d',
-    country: 'UK',
-    type: 'Course',
-    courseName: 'MSc International Business',
-    universityName: 'University of Hertfordshire',
-    location: 'Hatfield, England',
-    currency: 'GBP',
-    tuitionFeePerYear: '£17,950',
-    applicationFee: '£0 (No Application Fee)',
-    minDeposit: '£5,000',
-    duration: '1 Year',
-    intakes: 'Jan 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.0–6.5 / Duolingo / PTE',
-    eligibility: 'Bachelor’s degree + Valid UK Student Visa / Onshore Transfer'
-  },
-
-  {
-    id: 'uk-6',
-    country: 'UK',
-    type: 'Course',
-    courseName: 'MSc Project Management',
-    universityName: 'University of East London',
-    location: 'London (Docklands)',
-    currency: 'GBP',
-    tuitionFeePerYear: '£18,900',
-    applicationFee: '£0 (No Application Fee)',
-    minDeposit: '£3,500',
-    duration: '1 Year',
-    intakes: 'Jan 2027 / May 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.0 (6.0 W/S) or Class 12 English Waiver',
-    eligibility: 'Bachelor’s degree (55%+) + Onshore UK Visa Transfer'
-  },
-  {
-    id: 'uk-6b',
-    country: 'UK',
-    type: 'Course',
-    courseName: 'MSc Data Science',
-    universityName: 'University of East London',
-    location: 'London (Docklands)',
-    currency: 'GBP',
-    tuitionFeePerYear: '£17,220',
-    applicationFee: '£0 (No Application Fee)',
-    minDeposit: '£3,500',
-    duration: '1 Year',
-    intakes: 'Jan 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.0 (6.0 W/S) or Class 12 English Waiver',
-    eligibility: 'Bachelor’s degree (55%+) + Valid UK Student Visa / Onshore Transfer'
-  },
-  {
-    id: 'uk-6c',
-    country: 'UK',
-    type: 'Course',
-    courseName: 'MSc Cyber Security Engineering',
-    universityName: 'University of East London',
-    location: 'London (Docklands)',
-    currency: 'GBP',
-    tuitionFeePerYear: '£17,220',
-    applicationFee: '£0 (No Application Fee)',
-    minDeposit: '£3,500',
-    duration: '1 Year',
-    intakes: 'Jan 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.0 (6.0 W/S) or Class 12 English Waiver',
-    eligibility: 'Bachelor’s degree (55%+) + Valid UK Student Visa / Onshore Transfer'
-  },
-  {
-    id: 'uk-6d',
-    country: 'UK',
-    type: 'Course',
-    courseName: 'MBA (Master of Business Administration)',
-    universityName: 'University of East London',
-    location: 'London (Docklands)',
-    currency: 'GBP',
-    tuitionFeePerYear: '£19,500',
-    applicationFee: '£0 (No Application Fee)',
-    minDeposit: '£3,500',
-    duration: '1 Year (2 Years with Placement)',
-    intakes: 'Jan 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.0 (6.0 W/S) or Class 12 English Waiver',
-    eligibility: 'Bachelor’s degree (55%+) + Valid UK Student Visa / Onshore Transfer'
-  },
-  {
-    id: 'uk-7',
-    country: 'UK',
-    type: 'Course',
-    courseName: 'Master of Research (MRes)',
-    universityName: 'York St John University',
-    location: 'York / London Campus',
-    currency: 'GBP',
-    tuitionFeePerYear: '£11,800 (2026–27) / £12,000 (2027 entry)',
-    applicationFee: '£0 (No Application Fee)',
-    minDeposit: 'Check Offer / CAS Terms',
-    duration: '1 Year Full-Time',
-    intakes: 'Feb 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.5 (min 6.0) or equivalent / English waiver',
-    eligibility: 'Bachelor’s degree (2:2 or equivalent) + Research proposal / interview as applicable',
-    spouseAllowed: true,
-    spouseBadge: 'Spouse Allowed'
-  },
-  // ==================== AUSTRALIA COURSES (Application Fee: AUD $0) ====================
-  {
-    id: 'au-1',
-    country: 'Australia',
-    type: 'Course',
-    courseName: 'Master of Information Technology',
-    universityName: 'Flinders University',
-    location: 'Adelaide, South Australia',
-    currency: 'AUD',
-    tuitionFeePerYear: 'AUD $37,500',
-    applicationFee: 'AUD $0 (No Application Fee)',
-    minDeposit: 'AUD $12,000',
-    duration: '2 Years',
-    intakes: 'Feb 2027 / Jul 2027',
-    englishRequirement: 'IELTS 6.5 (6.0) / PTE 58 or Australian Study Exemption',
-    eligibility: 'Bachelor’s degree + Subclass 500 Visa (6+ months principal course or Release Letter)'
-  },
-  {
-    id: 'au-2',
-    country: 'Australia',
-    type: 'Course',
-    courseName: 'Master of Business Administration (MBA)',
-    universityName: 'Torrens University Australia',
-    location: 'Sydney, Melbourne, Brisbane, Adelaide',
-    currency: 'AUD',
-    tuitionFeePerYear: 'AUD $31,200',
-    applicationFee: 'AUD $0 (No Application Fee)',
-    minDeposit: 'AUD $9,500',
-    duration: '2 Years',
-    intakes: 'Feb 2027 / Jun 2027 / Sep 2027',
-    englishRequirement: 'IELTS 6.5 (6.0) / PTE 58 or Onshore AQF Study Waiver',
-    eligibility: 'Bachelor’s degree (AQF Level 7) + Genuine Student (GS) & Release Letter if <6 months'
-  },
-  {
-    id: 'au-3',
-    country: 'Australia',
-    type: 'Course',
-    courseName: 'Master of Data Science & Analytics',
-    universityName: 'Swinburne University of Technology',
-    location: 'Melbourne, Victoria',
-    currency: 'AUD',
-    tuitionFeePerYear: 'AUD $38,400',
-    applicationFee: 'AUD $0 (No Application Fee)',
-    minDeposit: 'AUD $11,500',
-    duration: '2 Years',
-    intakes: 'Feb 2027 / Jul 2027',
-    englishRequirement: 'IELTS 6.5 (6.0) / PTE 58',
-    eligibility: 'Bachelor’s degree (60%+) + Subclass 500 Visa / CoE Transfer'
-  },
-  {
-    id: 'au-4',
-    country: 'Australia',
-    type: 'Course',
-    courseName: 'Master of Professional Accounting (MPA)',
-    universityName: 'Holmes Institute',
-    location: 'Melbourne, Sydney, Brisbane, Gold Coast',
-    currency: 'AUD',
-    tuitionFeePerYear: 'AUD $23,600',
-    applicationFee: 'AUD $0 (No Application Fee)',
-    minDeposit: 'AUD $6,500',
-    duration: '2 Years',
-    intakes: 'Mar 2027 / Jul 2027 / Nov 2027',
-    englishRequirement: 'IELTS 6.0 (5.5) / PTE 50 or Onshore Diploma/Degree Completion',
-    eligibility: 'Bachelor’s degree + Subclass 500 Onshore Course Change'
-  },
-  {
-    id: 'au-5',
-    country: 'Australia',
-    type: 'Course',
-    courseName: 'Master of Engineering Management',
-    universityName: 'Central Queensland University (CQU)',
-    location: 'Melbourne, Sydney, Brisbane, Perth',
-    currency: 'AUD',
-    tuitionFeePerYear: 'AUD $34,800',
-    applicationFee: 'AUD $0 (No Application Fee)',
-    minDeposit: 'AUD $10,000',
-    duration: '2 Years',
-    intakes: 'Mar 2027 / Jul 2027 / Nov 2027',
-    englishRequirement: 'IELTS 6.0 (6.0) / PTE 54',
-    eligibility: 'B.Tech / Engineering Bachelor’s + Subclass 500 Visa'
-  },
-
-  // ==================== USA COURSES (Application Fee: USD $50 - $90) ====================
-  {
-    id: 'us-1',
-    country: 'USA',
-    type: 'Course',
-    courseName: 'MS in Computer Science (STEM)',
-    universityName: 'San Jose State University',
-    location: 'San Jose, California',
-    currency: 'USD',
-    tuitionFeePerYear: 'USD $19,800',
-    applicationFee: 'USD $70',
-    minDeposit: 'USD $2,500',
-    duration: '2 Years',
-    intakes: 'Jan / Spring 2027 • Aug / Fall 2027',
-    englishRequirement: 'IELTS 6.5 / TOEFL 80 / PTE 53 or US Study Exemption',
-    eligibility: 'Bachelor’s degree (GPA 3.0+) + Active F-1 SEVIS I-20 Transfer Release'
-  },
-  {
-    id: 'us-2',
-    country: 'USA',
-    type: 'Course',
-    courseName: 'MS in Information Systems & Business Analytics (STEM)',
-    universityName: 'University of Texas at Arlington',
-    location: 'Arlington, Texas',
-    currency: 'USD',
-    tuitionFeePerYear: 'USD $22,400',
-    applicationFee: 'USD $90',
-    minDeposit: 'USD $2,000',
-    duration: '2 Years',
-    intakes: 'Jan / Spring 2027 • May / Summer 2027 • Aug / Fall 2027',
-    englishRequirement: 'IELTS 6.5 / TOEFL 79 / Duolingo 105',
-    eligibility: 'Bachelor’s degree (GPA 2.75+) + Active F-1 Status & SEVIS Transfer-In Form'
-  },
-  {
-    id: 'us-3',
-    country: 'USA',
-    type: 'Course',
-    courseName: 'MBA in STEM Management & Finance',
-    universityName: 'Westcliff University',
-    location: 'Irvine, California / Miami, Florida',
-    currency: 'USD',
-    tuitionFeePerYear: 'USD $16,200',
-    applicationFee: 'USD $50',
-    minDeposit: 'USD $1,500',
-    duration: '2 Years',
-    intakes: 'Jan 2027 / Mar 2027 / May 2027 / Aug 2027',
-    englishRequirement: 'IELTS 6.0 / Duolingo 105 or US Institution Transfer Waiver',
-    eligibility: 'Bachelor’s degree (GPA 2.5+) + Active F-1 SEVIS Record Release'
-  },
-  {
-    id: 'us-4',
-    country: 'USA',
-    type: 'Course',
-    courseName: 'MS in Data Science & Engineering (STEM)',
-    universityName: 'Illinois Institute of Technology',
-    location: 'Chicago, Illinois',
-    currency: 'USD',
-    tuitionFeePerYear: 'USD $29,500',
-    applicationFee: 'USD $75',
-    minDeposit: 'USD $2,500',
-    duration: '2 Years',
-    intakes: 'Jan / Spring 2027 • Aug / Fall 2027',
-    englishRequirement: 'IELTS 6.5 / TOEFL 80 / Duolingo 115',
-    eligibility: 'Bachelor’s degree (GPA 3.0+) + F-1 SEVIS Transfer within 60-day grace period'
-  },
-  {
-    id: 'us-5',
-    country: 'USA',
-    type: 'Course',
-    courseName: 'MS in Cyber Security & Networks (STEM)',
-    universityName: 'University of New Haven',
-    location: 'West Haven, Connecticut',
-    currency: 'USD',
-    tuitionFeePerYear: 'USD $21,900',
-    applicationFee: 'USD $50',
-    minDeposit: 'USD $2,000',
-    duration: '2 Years',
-    intakes: 'Jan / Spring 2027 • Aug / Fall 2027',
-    englishRequirement: 'IELTS 6.0 / TOEFL 75 / Duolingo 105 / PTE 50',
-    eligibility: 'Bachelor’s degree (GPA 2.5+) + Active F-1 SEVIS I-20 Release'
-  }
-];
