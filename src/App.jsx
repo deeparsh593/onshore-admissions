@@ -1725,10 +1725,63 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
   };
 
   // ==================== DERIVED COUNTS ====================
+  const [portalProvinceFilter, setPortalProvinceFilter] = useState('All');
+  const [portalCityFilter, setPortalCityFilter] = useState('All');
+
+  const getPortalProvince = (item) => {
+    if (item?.province && String(item.province).trim()) {
+      return String(item.province).trim();
+    }
+    const parts = String(item?.location || '').split(',');
+    return parts.length > 1 ? parts[parts.length - 1].trim() : '';
+  };
+
+  const getPortalCity = (item) => {
+    if (item?.city && String(item.city).trim()) {
+      return String(item.city).trim();
+    }
+    const firstPart = String(item?.location || '').split(',')[0] || '';
+    return firstPart.trim();
+  };
+
+  const portalProvinceOptions = useMemo(() => {
+    const list = Array.isArray(universities) ? universities : [];
+    const countryMatches =
+      !countryFilter || countryFilter === 'All'
+        ? list
+        : list.filter((item) => item.country === countryFilter);
+    const set = new Set(
+      countryMatches.map((item) => getPortalProvince(item)).filter(Boolean)
+    );
+    return ['All', ...Array.from(set)];
+  }, [universities, countryFilter]);
+
+  const portalCityOptions = useMemo(() => {
+    const list = Array.isArray(universities) ? universities : [];
+    const filtered = list.filter((item) => {
+      const countryOk =
+        !countryFilter || countryFilter === 'All' || item.country === countryFilter;
+      const provOk =
+        !portalProvinceFilter ||
+        portalProvinceFilter === 'All' ||
+        getPortalProvince(item) === portalProvinceFilter;
+      return countryOk && provOk;
+    });
+    const set = new Set(filtered.map((item) => getPortalCity(item)).filter(Boolean));
+    return ['All', ...Array.from(set)];
+  }, [universities, countryFilter, portalProvinceFilter]);
   const filteredUniversities = useMemo(() => {
     return universities.filter((item) => {
       const matchesCountry = countryFilter === 'All' || item.country === countryFilter;
       const itemType = item.courseName ? 'Course' : item.type || 'University';
+      const matchesProvince =
+          !portalProvinceFilter ||
+          portalProvinceFilter === 'All' ||
+          getPortalProvince(item) === portalProvinceFilter;
+        const matchesCity =
+          !portalCityFilter ||
+          portalCityFilter === 'All' ||
+          getPortalCity(item) === portalCityFilter;
       const matchesType =
         typeFilter === 'All' ||
         itemType.toLowerCase() === typeFilter.toLowerCase() ||
@@ -1750,9 +1803,9 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
         .toLowerCase();
 
       const matchesQuery = !q || searchable.includes(q);
-      return matchesCountry && matchesType && matchesQuery;
+      return matchesCountry && matchesProvince && matchesCity && matchesType && matchesQuery;
     });
-  }, [universities, countryFilter, typeFilter, searchQuery]);
+  }, [universities, countryFilter, portalProvinceFilter, portalCityFilter, typeFilter, searchQuery]);
 
   const studentApplications = useMemo(() => {
     if (!currentUser) return [];
@@ -4082,6 +4135,44 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Province / State
+          </label>
+          <select
+            value={portalProvinceFilter}
+            onChange={(e) => {
+              setPortalProvinceFilter(e.target.value);
+              setPortalCityFilter('All');
+            }}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800"
+          >
+            {portalProvinceOptions.map((prov) => (
+              <option key={prov} value={prov}>
+                {prov === 'All' ? 'All Provinces / States' : prov}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            City
+          </label>
+          <select
+            value={portalCityFilter}
+            onChange={(e) => setPortalCityFilter(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800"
+          >
+            {portalCityOptions.map((city) => (
+              <option key={city} value={city}>
+                {city === 'All' ? 'All Cities' : city}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
             <div className="grid md:grid-cols-2 gap-6">
               {filteredUniversities.map((item) => {
                 const isCourseCard = Boolean(item.courseName);
