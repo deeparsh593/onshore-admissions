@@ -115,6 +115,7 @@ const DESTINATION_SLIDES = [
 ];
 
 const STATUS_STEPS = [
+  'Draft - Pending Student Review',
   'Application Submitted',
   'Under Review',
   'Conditional Offer Issued',
@@ -1148,6 +1149,172 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
   const [noteMessageText, setNoteMessageText] = useState('');
   const [bellPopupOpen, setBellPopupOpen] = useState(false);
   const [studentReplyInputs, setStudentReplyInputs] = useState({});
+  // ==================== MANUAL STUDENT ADD & REVIEW LINK ====================
+  const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [manualStudentForm, setManualStudentForm] = useState({
+    student_name: '',
+    student_email: '',
+    phone: '',
+    current_country: 'Canada',
+    target_country: 'Canada',
+    application_purpose: 'I want to change my Institute',
+    current_institution: '',
+    target_university: '',
+    course: '',
+    intake: 'Jan / Spring 2027',
+  });
+  const [generatedReviewLink, setGeneratedReviewLink] = useState('');
+  const [savingManualStudent, setSavingManualStudent] = useState(false);
+  const [reviewAppId, setReviewAppId] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('review_id') || '';
+  });
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+
+  const manualTargetInstitutions = useMemo(() => {
+    const list = Array.isArray(universities) ? universities : [];
+    const filtered = list.filter((u) => u.country === manualStudentForm.target_country);
+    return [...new Set(filtered.map((u) => u.universityName || u.name).filter(Boolean))];
+  }, [universities, manualStudentForm.target_country]);
+
+  const manualCoursesForUni = useMemo(() => {
+    const list = Array.isArray(universities) ? universities : [];
+    const matched = list.filter(
+      (u) =>
+        u.country === manualStudentForm.target_country &&
+        (u.universityName || u.name) === manualStudentForm.target_university
+    );
+    return [
+      ...new Set(
+        matched
+          .flatMap((u) => (u.courseName ? [u.courseName] : u.courses || []))
+          .filter(Boolean)
+      ),
+    ];
+  }, [universities, manualStudentForm.target_country, manualStudentForm.target_university]);
+
+  const handleOpenManualModal = () => {
+    const defaultCountry = 'Canada';
+    const first = getFirstInstitutionAndCourse(defaultCountry);
+    setManualStudentForm({
+      student_name: '',
+      student_email: '',
+      phone: '',
+      current_country: defaultCountry,
+      target_country: defaultCountry,
+      application_purpose: 'I want to change my Institute',
+      current_institution: '',
+      target_university: first.uni,
+      course: first.course,
+      intake: 'Jan / Spring 2027',
+    });
+    setGeneratedReviewLink('');
+    setManualModalOpen(true);
+  };
+
+  const handleCreateManualStudent = async (e) => {
+    e.preventDefault();
+    if (!manualStudentForm.student_name.trim() || !manualStudentForm.student_email.trim()) {
+      showToast('Missing Details', 'Student Name aur Email zaroori hai.');
+      return;
+    }
+    setSavingManualStudent(true);
+    const newId = `APP-${Date.now().toString().slice(-5)}`;
+    const newApp = {
+      id: newId,
+      student_name: manualStudentForm.student_name.trim(),
+      student_email: manualStudentForm.student_email.trim().toLowerCase(),
+      current_country: manualStudentForm.current_country,
+      target_country: manualStudentForm.target_country,
+      application_purpose: manualStudentForm.application_purpose,
+      current_institution: manualStudentForm.current_institution.trim(),
+      target_university: manualStudentForm.target_university || manualTargetInstitutions[0] || '',
+      course: manualStudentForm.course || manualCoursesForUni[0] || '',
+      intake: manualStudentForm.intake,
+      status: 'Draft - Pending Student Review',
+      offer_ready: false,
+      created_at: new Date().toISOString().slice(0, 10),
+      profile: {
+        fullNamePassport: manualStudentForm.student_name.trim(),
+        altPhone: manualStudentForm.phone.trim(),
+        targetCountry: manualStudentForm.target_country,
+        applicationPurpose: manualStudentForm.application_purpose,
+      },
+    };
+
+    setApplications((prev) => {
+      const next = [newApp, ...prev];
+      safeWriteJson('onshore_applications_v1', next);
+      return next;
+    });
+
+    if (portalMode === 'employee' && loggedInEmployee?.empId) {
+      const empCode = loggedInEmployee.empId.toUpperCase();
+      setAppAssignments((prev) => {
+        const next = { ...prev, [newId]: empCode };
+        safeWriteJson(ASSIGNMENTS_STORAGE_KEY, next);
+        return next;
+      });
+    }
+
+    const { error } = await supabase.from('applications').insert([
+      {
+        id: newApp.id,
+        student_name: newApp.student_name,
+        student_email: newApp.student_email,
+        student_phone: manualStudentForm.phone.trim(),
+        current_country: newApp.current_country,
+        current_institution: newApp.current_institution,
+        target_country: newApp.target_country,
+        target_institution: newApp.target_university,
+        target_course: newApp.course,
+        target_university: newApp.target_university,
+        course: newApp.course,
+        intake: newApp.intake,
+        status: newApp.status,
+        offer_ready: false,
+        assigned_emp_id:
+          portalMode === 'employee' && loggedInEmployee?.empId
+            ? loggedInEmployee.empId.toUpperCase()
+            : '',
+        profile: newApp.profile,
+      },
+    ]);
+
+    if (error) {
+      console.error('Manual student insert error:', error);
+      showToast('Sync Warning', error.message);
+    }
+
+    const link = `${window.location.origin}/?review_id=${newId}`;
+    setGeneratedReviewLink(link);
+    setSavingManualStudent(false);
+    showToast('Student File Created', `${newId} ready to share with student.`);
+  };
+
+  const reviewApp = useMemo(() => {
+    if (!reviewAppId) return null;
+    return applications.find((a) => a.id === reviewAppId) || null;
+  }, [applications, reviewAppId]);
+
+  const handleConfirmReviewSubmit = async (app) => {
+    if (!app) return;
+    setReviewSubmitting(true);
+    setApplications((prev) => {
+      const next = prev.map((a) =>
+        a.id === app.id ? { ...a, status: 'Application Submitted' } : a
+      );
+      safeWriteJson('onshore_applications_v1', next);
+      return next;
+    });
+    await supabase
+      .from('applications')
+      .update({ status: 'Application Submitted' })
+      .eq('id', app.id);
+
+    setReviewSubmitting(false);
+    showToast('Application Submitted!', `Ref ID: ${app.id} successfully confirmed.`);
+  };
 
   const unreadStudentNotesCount = useMemo(() => {
     if (!currentUser) return 0;
@@ -1924,6 +2091,245 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
         </div>
       )}
 
+      {/* Manual Add Student Modal (Admin & Employee) */}
+      {manualModalOpen && (
+        <div className="fixed inset-0 z-[75] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-xl w-full border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-bold text-lg text-slate-900">
+                Add Student Manually &amp; Generate Review Link
+              </h3>
+              <button
+                type="button"
+                onClick={() => setManualModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 max-h-[78vh] overflow-y-auto">
+              {generatedReviewLink ? (
+                <div className="space-y-4 text-center py-4">
+                  <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
+                  <h4 className="font-bold text-slate-900 text-lg">
+                    Student File Created!
+                  </h4>
+                  <p className="text-xs text-slate-600">
+                    Ye link student ko WhatsApp ya email par bhej dijiye. Isse wo apni details aur
+                    course review karke submit kar sakega aur status track kar sakega:
+                  </p>
+                  <div className="p-3 rounded-xl bg-slate-100 border border-slate-300 font-mono text-xs break-all text-slate-800">
+                    {generatedReviewLink}
+                  </div>
+                  <div className="flex justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(generatedReviewLink);
+                        showToast('Link Copied!', 'Student ko bhejne ke liye ready hai.');
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold"
+                    >
+                      Copy Link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setManualModalOpen(false)}
+                      className="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleCreateManualStudent} className="space-y-3 text-xs">
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Student Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={manualStudentForm.student_name}
+                        onChange={(e) =>
+                          setManualStudentForm({
+                            ...manualStudentForm,
+                            student_name: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Student Email *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={manualStudentForm.student_email}
+                        onChange={(e) =>
+                          setManualStudentForm({
+                            ...manualStudentForm,
+                            student_email: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Phone / WhatsApp
+                      </label>
+                      <input
+                        type="tel"
+                        value={manualStudentForm.phone}
+                        onChange={(e) =>
+                          setManualStudentForm({ ...manualStudentForm, phone: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Target Country
+                      </label>
+                      <select
+                        value={manualStudentForm.target_country}
+                        onChange={(e) => {
+                          const nextC = e.target.value;
+                          const first = getFirstInstitutionAndCourse(nextC);
+                          setManualStudentForm({
+                            ...manualStudentForm,
+                            target_country: nextC,
+                            target_university: first.uni,
+                            course: first.course,
+                          });
+                        }}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      >
+                        <option value="Canada">Canada</option>
+                        <option value="USA">USA</option>
+                        <option value="Australia">Australia</option>
+                        <option value="UK">UK</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Target Institution
+                      </label>
+                      <select
+                        value={manualStudentForm.target_university}
+                        onChange={(e) =>
+                          setManualStudentForm({
+                            ...manualStudentForm,
+                            target_university: e.target.value,
+                            course: '',
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      >
+                        {manualTargetInstitutions.map((uni) => (
+                          <option key={uni} value={uni}>
+                            {uni}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Course / Program
+                      </label>
+                      <select
+                        value={manualStudentForm.course}
+                        onChange={(e) =>
+                          setManualStudentForm({ ...manualStudentForm, course: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300"
+                      >
+                        {manualCoursesForUni.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setManualModalOpen(false)}
+                      className="px-4 py-2 rounded-xl border border-slate-300 font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingManualStudent}
+                      className="px-5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold"
+                    >
+                      {savingManualStudent ? 'Creating...' : 'Create File & Get Link'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Student Review Link Popup (?review_id=APP-XXXX) */}
+      {reviewAppId && reviewApp && (
+        <div className="fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-mono text-amber-300">{reviewApp.id}</span>
+                <h3 className="font-bold text-lg">Application Review &amp; Status</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setReviewAppId('');
+                  window.history.replaceState({}, '', window.location.pathname);
+                }}
+                className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3 text-sm">
+              <p><strong>Student:</strong> {reviewApp.student_name}</p>
+              <p><strong>Email:</strong> {reviewApp.student_email}</p>
+              <p><strong>Target Country:</strong> {reviewApp.target_country}</p>
+              <p><strong>Institution:</strong> {reviewApp.target_university}</p>
+              <p><strong>Course:</strong> {reviewApp.course}</p>
+              <p><strong>Intake:</strong> {reviewApp.intake}</p>
+              <p>
+                <strong>Status:</strong>{' '}
+                <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold text-xs">
+                  {reviewApp.status}
+                </span>
+              </p>
+
+              {reviewApp.status === 'Draft - Pending Student Review' && (
+                <button
+                  type="button"
+                  disabled={reviewSubmitting}
+                  onClick={() => handleConfirmReviewSubmit(reviewApp)}
+                  className="w-full mt-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm"
+                >
+                  {reviewSubmitting
+                    ? 'Submitting...'
+                    : 'Confirm & Submit My Application'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {/* Student Notification Bell Popup */}
       {bellPopupOpen && (
         <div className="fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -2625,6 +3031,13 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
                           {unreadEmpBellCount}
                         </span>
                       )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleOpenManualModal}
+                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-1.5"
+                    >
+                      <UserPlus className="w-4 h-4" /> + Add Student Manually
                     </button>
 
                     <button
