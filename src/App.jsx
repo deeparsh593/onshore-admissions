@@ -566,6 +566,120 @@ const handleAuthSubmit = async (e) => {
   // ==================== TEAM EMPLOYEES & ASSIGNMENTS ====================
  const [employees, setEmployees] = useState([]);
 
+  // ---------------- EMPLOYEE LIVE PRESENCE & WORKING HOURS ----------------
+  const [employeeSessions, setEmployeeSessions] = useState([]);
+  const [currentEmpSessionId, setCurrentEmpSessionId] = useState(() => {
+    try {
+      return localStorage.getItem('onshore_emp_session_id') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const formatDuration = (mins) => {
+    const total = Math.max(0, Number(mins) || 0);
+    const h = Math.floor(total / 60);
+    const m = total % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  };
+
+  const fetchEmployeeSessions = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('employee_sessions')
+        .select('*')
+        .order('last_seen', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        setEmployeeSessions(data);
+      }
+    } catch (_) {}
+  };
+
+  // Start or resume heartbeat when an employee is logged in
+  useEffect(() => {
+    if (!loggedInEmployee?.empId) return;
+
+    let activeSessionId = currentEmpSessionId;
+    let sessionStartMs = Date.now();
+
+    const startSession = async () => {
+      try {
+        if (!activeSessionId) {
+          const { data, error } = await supabase
+            .from('employee_sessions')
+            .insert([
+              {
+                emp_id: loggedInEmployee.empId.toUpperCase(),
+                emp_name: loggedInEmployee.name || loggedInEmployee.empId,
+                is_online: true,
+                total_minutes: 0,
+              },
+            ])
+            .select()
+            .single();
+          if (!error && data?.id) {
+            activeSessionId = data.id;
+            sessionStartMs = new Date(data.login_at || Date.now()).getTime();
+            setCurrentEmpSessionId(data.id);
+            localStorage.setItem('onshore_emp_session_id', data.id);
+          }
+        } else {
+          const { data } = await supabase
+            .from('employee_sessions')
+            .select('login_at')
+            .eq('id', activeSessionId)
+            .single();
+          if (data?.login_at) {
+            sessionStartMs = new Date(data.login_at).getTime();
+          }
+        }
+      } catch (_) {}
+    };
+
+    const sendHeartbeat = async () => {
+      if (!activeSessionId) return;
+      const mins = Math.max(0, Math.floor((Date.now() - sessionStartMs) / 60000));
+      try {
+        await supabase
+          .from('employee_sessions')
+          .update({
+            last_seen: new Date().toISOString(),
+            is_online: true,
+            total_minutes: mins,
+          })
+          .eq('id', activeSessionId);
+      } catch (_) {}
+    };
+
+    startSession();
+    const timer = setInterval(sendHeartbeat, 60000); // Har 1 minute mein update
+
+    const handleBeforeUnload = () => {
+      if (activeSessionId) {
+        supabase
+          .from('employee_sessions')
+          .update({
+            is_online: false,
+            logout_at: new Date().toISOString(),
+            last_seen: new Date().toISOString(),
+          })
+          .eq('id', activeSessionId);
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [loggedInEmployee?.empId]);
+
+  // Admin portal mein har 30 sec mein live online status refresh
+  useEffect(() => {
+    fetchEmployeeSessions();
+    const interval = setInterval(fetchEmployeeSessions, 30000);
+    return () => clearInterval(interval);
+  }, []);
   useEffect(() => {
     safeWriteJson(EMPLOYEES_STORAGE_KEY, employees);
   }, [employees]);
@@ -3578,6 +3692,116 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
                             </p>
                           </button>
                         </div>
+                        {/* Live Employee Presence & Working Hours */}
+                    {(() => {
+                      const todayStr = new Date().toISOString().slice(0, 10);
+                      const nowMs = Date.now();
+                      const byEmp = new Map();
+
+                      employeeSessions.forEach((s) => {
+                        const code = (s.emp_id || '').toUpperCase();
+                        if (!code) return;
+                        const isToday = String(s.work_date || s.login_at || '').slice(0, 10) === todayStr;
+                        const lastSeenMs = s.last_seen ? new Date(s.last_seen).getTime() : 0;
+                        const activeNow = Boolean(s.is_online) && nowMs - lastSeenMs <= 2 * 60 * 1000;
+
+                        const entry = byEmp.get(code) || {
+                          empId: code,
+                          name: s.emp_name || code,
+                          isOnline: false,
+                          todayMinutes: 0,
+                          lastSeenMs: 0,
+                        };
+
+                        if (activeNow) entry.isOnline = true;
+                        if (isToday) {
+                          const liveElapsed = activeNow && s.login_at
+                            ? Math.max(0, Math.floor((nowMs - new Date(s.login_at).getTime()) / 60000))
+                            : 0;
+                          entry.todayMinutes += Math.max(Number(s.total_minutes) || 0, liveElapsed);
+                        }
+                        if (lastSeenMs > entry.lastSeenMs) {
+                          entry.lastSeenMs = lastSeenMs;
+                          if (s.emp_name) entry.name = s.emp_name;
+                        }
+                        byEmp.set(code, entry);
+                      });
+
+                      const rows = Array.from(byEmp.values()).sort(
+                        (a, b) => Number(b.isOnline) - Number(a.isOnline) || b.todayMinutes - a.todayMinutes
+                      );
+                      const onlineRows = rows.filter((r) => r.isOnline);
+
+                      return (
+                        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                            <div>
+                              <h3 className="text-base font-bold text-slate-900">
+                                Live Employee Activity & Working Hours
+                              </h3>
+                              <p className="text-xs text-slate-500">
+                                Online Now: <span className="font-semibold text-emerald-600">{onlineRows.length}</span>
+                                {onlineRows.length > 0 && (
+                                  <span> — {onlineRows.map((r) => `${r.name} (${r.empId})`).join(', ')}</span>
+                                )}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={fetchEmployeeSessions}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Sync Sessions
+                            </button>
+                          </div>
+
+                          {rows.length === 0 ? (
+                            <p className="text-sm text-slate-500">
+                              Abhi tak koi employee session record nahi mila.
+                            </p>
+                          ) : (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-sm">
+                                <thead>
+                                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                                    <th className="py-2 pr-4">Employee</th>
+                                    <th className="py-2 pr-4">Status</th>
+                                    <th className="py-2 pr-4">Today's Working Time</th>
+                                    <th className="py-2">Last Seen</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {rows.map((r) => (
+                                    <tr key={r.empId} className="border-b border-slate-100">
+                                      <td className="py-2.5 pr-4 font-medium text-slate-900">
+                                        {r.name} <span className="text-xs text-slate-400">({r.empId})</span>
+                                      </td>
+                                      <td className="py-2.5 pr-4">
+                                        {r.isOnline ? (
+                                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                            <span className="h-2 w-2 rounded-full bg-emerald-500" /> Online
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                                            <span className="h-2 w-2 rounded-full bg-slate-400" /> Offline
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 pr-4 font-semibold text-slate-800">
+                                        {formatDuration(r.todayMinutes)}
+                                      </td>
+                                      <td className="py-2.5 text-xs text-slate-500">
+                                        {r.lastSeenMs ? new Date(r.lastSeenMs).toLocaleTimeString() : '—'}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
                           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">
