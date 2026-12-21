@@ -566,15 +566,8 @@ const handleAuthSubmit = async (e) => {
   // ==================== TEAM EMPLOYEES & ASSIGNMENTS ====================
  const [employees, setEmployees] = useState([]);
 
-  // ---------------- EMPLOYEE LIVE PRESENCE & WORKING HOURS ----------------
+// ---------------- EMPLOYEE LIVE PRESENCE & WORKING HOURS ----------------
   const [employeeSessions, setEmployeeSessions] = useState([]);
-  const [currentEmpSessionId, setCurrentEmpSessionId] = useState(() => {
-    try {
-      return localStorage.getItem('onshore_emp_session_id') || '';
-    } catch {
-      return '';
-    }
-  });
 
   const formatDuration = (mins) => {
     const total = Math.max(0, Number(mins) || 0);
@@ -595,91 +588,12 @@ const handleAuthSubmit = async (e) => {
     } catch (_) {}
   };
 
-  // Start or resume heartbeat when an employee is logged in
-  useEffect(() => {
-    if (!loggedInEmployee?.empId) return;
-
-    let activeSessionId = currentEmpSessionId;
-    let sessionStartMs = Date.now();
-
-    const startSession = async () => {
-      try {
-        if (!activeSessionId) {
-          const { data, error } = await supabase
-            .from('employee_sessions')
-            .insert([
-              {
-                emp_id: loggedInEmployee.empId.toUpperCase(),
-                emp_name: loggedInEmployee.name || loggedInEmployee.empId,
-                is_online: true,
-                total_minutes: 0,
-              },
-            ])
-            .select()
-            .single();
-          if (!error && data?.id) {
-            activeSessionId = data.id;
-            sessionStartMs = new Date(data.login_at || Date.now()).getTime();
-            setCurrentEmpSessionId(data.id);
-            localStorage.setItem('onshore_emp_session_id', data.id);
-          }
-        } else {
-          const { data } = await supabase
-            .from('employee_sessions')
-            .select('login_at')
-            .eq('id', activeSessionId)
-            .single();
-          if (data?.login_at) {
-            sessionStartMs = new Date(data.login_at).getTime();
-          }
-        }
-      } catch (_) {}
-    };
-
-    const sendHeartbeat = async () => {
-      if (!activeSessionId) return;
-      const mins = Math.max(0, Math.floor((Date.now() - sessionStartMs) / 60000));
-      try {
-        await supabase
-          .from('employee_sessions')
-          .update({
-            last_seen: new Date().toISOString(),
-            is_online: true,
-            total_minutes: mins,
-          })
-          .eq('id', activeSessionId);
-      } catch (_) {}
-    };
-
-    startSession();
-    const timer = setInterval(sendHeartbeat, 60000); // Har 1 minute mein update
-
-    const handleBeforeUnload = () => {
-      if (activeSessionId) {
-        supabase
-          .from('employee_sessions')
-          .update({
-            is_online: false,
-            logout_at: new Date().toISOString(),
-            last_seen: new Date().toISOString(),
-          })
-          .eq('id', activeSessionId);
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [loggedInEmployee?.empId]);
-
-  // Admin portal mein har 30 sec mein live online status refresh
   useEffect(() => {
     fetchEmployeeSessions();
     const interval = setInterval(fetchEmployeeSessions, 30000);
     return () => clearInterval(interval);
   }, []);
+  
   useEffect(() => {
     safeWriteJson(EMPLOYEES_STORAGE_KEY, employees);
   }, [employees]);
