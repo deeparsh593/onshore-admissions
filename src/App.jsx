@@ -1224,6 +1224,8 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
     student_name: '',
     student_email: '',
     phone: '',
+    student_password: '',
+invite_link: '',
     current_country: 'Canada',
     target_country: 'Canada',
     application_purpose: 'I want to change my Institute',
@@ -1233,6 +1235,7 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
     intake: 'Jan / Spring 2027',
   });
   const [generatedReviewLink, setGeneratedReviewLink] = useState('');
+  const [manualInviteMessage, setManualInviteMessage] = useState('');
   const [savingManualStudent, setSavingManualStudent] = useState(false);
   const [reviewAppId, setReviewAppId] = useState(() => {
     if (typeof window === 'undefined') return '';
@@ -1355,8 +1358,30 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
       showToast('Sync Warning', error.message);
     }
 
-    const link = `${window.location.origin}/?review_id=${newId}`;
-    setGeneratedReviewLink(link);
+   const cleanEmail = (manualStudentForm.student_email || '').trim().toLowerCase();
+      const cleanName = (manualStudentForm.student_name || '').trim();
+      const cleanPhone = (manualStudentForm.phone || '').trim();
+      const studentPass = (manualStudentForm.student_password || '').trim();
+
+      const inviteUrl = new URL(window.location.origin);
+      inviteUrl.searchParams.set('portal', 'student');
+      inviteUrl.searchParams.set('mode', 'signin');
+      if (cleanEmail) inviteUrl.searchParams.set('email', cleanEmail);
+      inviteUrl.searchParams.set('review_id', newId);
+
+      const link = inviteUrl.toString();
+      const shareText = [
+        `Hi ${cleanName || 'Student'}, your Onshore Admissions portal is ready.`,
+        `Sign In Link: ${link}`,
+        `Login ID / Email: ${cleanEmail}`,
+        ...(studentPass ? [`Password: ${studentPass}`] : []),
+        `Contact: ${cleanPhone}`,
+        `Please sign in and fill/upload your file.`,
+      ].join('\n');
+
+      setGeneratedReviewLink(link);
+      setManualInviteMessage(shareText);
+
     setSavingManualStudent(false);
     showToast('Student File Created', `${newId} ready to share with student.`);
   };
@@ -2199,12 +2224,17 @@ if (activeSid) {
                   </p>
                   <div className="p-3 rounded-xl bg-slate-100 border border-slate-300 font-mono text-xs break-all text-slate-800">
                     {generatedReviewLink}
+                    {manualInviteMessage && (
+  <pre className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap text-left">
+    {manualInviteMessage}
+  </pre>
+)}
                   </div>
                   <div className="flex justify-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard?.writeText(generatedReviewLink);
+                        navigator.clipboard?.writeText(manualInviteMessage || generatedReviewLink);
                         showToast('Link Copied!', 'Student ko bhejne ke liye ready hai.');
                       }}
                       className="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold"
@@ -2269,6 +2299,20 @@ if (activeSid) {
                         }
                         className="w-full px-3 py-2 rounded-xl border border-slate-300"
                       />
+                      <div>
+  <label className="block font-semibold text-slate-700 mb-1">
+    New Password (Student Sign In)
+  </label>
+  <input
+    type="text"
+    placeholder="Set password for student portal"
+    value={manualStudentForm.student_password}
+    onChange={(e) =>
+      setManualStudentForm((prev) => ({ ...prev, student_password: e.target.value }))
+    }
+    className="w-full px-3 py-2 rounded-xl border border-slate-300"
+  />
+</div>
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
