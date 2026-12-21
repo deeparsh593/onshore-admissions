@@ -564,20 +564,7 @@ const handleAuthSubmit = async (e) => {
   }, [applications]);
 
   // ==================== TEAM EMPLOYEES & ASSIGNMENTS ====================
-  const [employees, setEmployees] = useState(() =>
-    safeReadJson(EMPLOYEES_STORAGE_KEY, [
-      {
-        empId: 'EMP-0066',
-        name: 'Harpreet Singh',
-        phone: '+91 98765 11066',
-        email: 'harpreet@onshoreadmissions.com',
-        country: 'Canada',
-        password: 'pass123',
-        active: true,
-        createdAt: '2026-12-01',
-      },
-    ])
-  );
+ const [employees, setEmployees] = useState([]);
 
   useEffect(() => {
     safeWriteJson(EMPLOYEES_STORAGE_KEY, employees);
@@ -627,9 +614,11 @@ const handleAuthSubmit = async (e) => {
   // ==================== SUPABASE SYNC ON LOAD ====================
   const syncFromSupabase = async () => {
     try {
-      const { data: empRows } = await supabase.from('employees').select('*');
-      if (empRows && empRows.length > 0) {
-        const mappedEmps = empRows.map((r) => ({
+     const { data: empRows, error: empErr } = await supabase
+        .from('employees')
+        .select('*');
+      if (!empErr) {
+        const mappedEmps = (empRows || []).map((r) => ({
           empId: (r.emp_id || '').toUpperCase(),
           name: r.name,
           phone: r.phone || '',
@@ -639,15 +628,8 @@ const handleAuthSubmit = async (e) => {
           active: r.active !== false,
           createdAt: r.created_at || '',
         }));
-        setEmployees((prev) => {
-          const existingIds = new Set(prev.map((e) => (e.empId || '').toUpperCase()));
-          const fresh = mappedEmps.filter(
-            (e) => e.empId && !existingIds.has(e.empId.toUpperCase())
-          );
-          const merged = [...prev, ...fresh];
-          safeWriteJson(EMPLOYEES_STORAGE_KEY, merged);
-          return merged;
-        });
+        setEmployees(mappedEmps);
+        safeWriteJson(EMPLOYEES_STORAGE_KEY, mappedEmps);
       }
 
       const { data: appRows } = await supabase.from('applications').select('*');
@@ -1597,12 +1579,13 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
     const idQuery = empLoginForm.identifier.trim().toLowerCase();
     const passQuery = empLoginForm.password;
 
-    let combinedEmployees = safeReadJson(EMPLOYEES_STORAGE_KEY, employees);
-
+   let combinedEmployees = [];
     try {
-      const { data: empRows } = await supabase.from('employees').select('*');
-      if (empRows && empRows.length > 0) {
-        const mappedEmps = empRows.map((r) => ({
+      const { data: empRows, error: empErr } = await supabase
+        .from('employees')
+        .select('*');
+      if (!empErr && Array.isArray(empRows)) {
+        combinedEmployees = empRows.map((r) => ({
           empId: (r.emp_id || '').toUpperCase(),
           name: r.name,
           phone: r.phone || '',
@@ -1612,12 +1595,8 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
           active: r.active !== false,
           createdAt: r.created_at || '',
         }));
-        const existingIds = new Set(combinedEmployees.map((x) => x.empId.toUpperCase()));
-        combinedEmployees = [
-          ...combinedEmployees,
-          ...mappedEmps.filter((x) => !existingIds.has((x.empId || '').toUpperCase())),
-        ];
         setEmployees(combinedEmployees);
+        safeWriteJson(EMPLOYEES_STORAGE_KEY, combinedEmployees);
       }
     } catch (_) {}
 
