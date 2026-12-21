@@ -340,6 +340,24 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+  useEffect(() => {
+  if (typeof window === 'undefined') return;
+  const params = new URLSearchParams(window.location.search);
+  const portalParam = params.get('portal');
+  const modeParam = params.get('mode');
+  const emailParam = (params.get('email') || '').trim().toLowerCase();
+
+  if (portalParam === 'student') {
+    setPortalMode('student');
+    if (modeParam === 'signin' && typeof setAuthMode === 'function') {
+      setAuthMode('signin');
+    }
+    if (emailParam) {
+      if (typeof setStudentLoginEmail === 'function') setStudentLoginEmail(emailParam);
+      if (typeof setAuthEmail === 'function') setAuthEmail(emailParam);
+    }
+  }
+}, []);
 
   const navigate = (page) => {
     setPortalMode('public');
