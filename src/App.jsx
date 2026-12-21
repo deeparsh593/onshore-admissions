@@ -587,7 +587,66 @@ const handleAuthSubmit = async (e) => {
       }
     } catch (_) {}
   };
+const startEmployeeSessionTracking = async (emp) => {
+    const empId = String(emp?.empId || emp?.emp_id || '').toUpperCase();
+    if (!empId) return;
 
+    if (window.__onshoreEmpHeartbeatTimer) {
+      clearInterval(window.__onshoreEmpHeartbeatTimer);
+    }
+
+    let sessionId = localStorage.getItem('onshore_emp_session_id') || '';
+    let loginAtMs = Date.now();
+
+    try {
+      if (!sessionId) {
+        const { data, error } = await supabase
+          .from('employee_sessions')
+          .insert([{
+            emp_id: empId,
+            emp_name: emp?.name || empId,
+            is_online: true,
+            total_minutes: 0,
+          }])
+          .select()
+          .single();
+
+        if (!error && data?.id) {
+          sessionId = data.id;
+          loginAtMs = new Date(data.login_at || Date.now()).getTime();
+          localStorage.setItem('onshore_emp_session_id', sessionId);
+        }
+      } else {
+        const { data } = await supabase
+          .from('employee_sessions')
+          .select('login_at')
+          .eq('id', sessionId)
+          .single();
+        if (data?.login_at) {
+          loginAtMs = new Date(data.login_at).getTime();
+        }
+      }
+    } catch (_) {}
+
+    const pushHeartbeat = async () => {
+      if (!sessionId) return;
+      const mins = Math.max(0, Math.floor((Date.now() - loginAtMs) / 60000));
+      try {
+        await supabase
+          .from('employee_sessions')
+          .update({
+            last_seen: new Date().toISOString(),
+            is_online: true,
+            total_minutes: mins,
+          })
+          .eq('id', sessionId);
+      } catch (_) {}
+    };
+
+    await pushHeartbeat();
+    await fetchEmployeeSessions();
+    window.__onshoreEmpHeartbeatTimer = setInterval(pushHeartbeat, 60000);
+  };
   useEffect(() => {
     fetchEmployeeSessions();
     const interval = setInterval(fetchEmployeeSessions, 30000);
@@ -1645,6 +1704,7 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
     setLoggedInEmployee(normalizedMatched);
     writeSessionJson(EMP_SESSION_KEY, normalizedMatched);
     await syncFromSupabase();
+    startEmployeeSessionTracking(normalizedMatched);
     showToast(
       'Employee Logged In',
       `Welcome, ${normalizedMatched.name} (${normalizedMatched.empId})`
@@ -1653,6 +1713,17 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
 
   const handleEmployeeLogout = () => {
     setLoggedInEmployee(null);
+    if (window.__onshoreEmpHeartbeatTimer) {
+  clearInterval(window.__onshoreEmpHeartbeatTimer);
+}
+const activeSid = localStorage.getItem('onshore_emp_session_id');
+if (activeSid) {
+  supabase
+    .from('employee_sessions')
+    .update({ is_online: false, logout_at: new Date().toISOString() })
+    .eq('id', activeSid);
+  localStorage.removeItem('onshore_emp_session_id');
+}
     clearSessionKey(EMP_SESSION_KEY);
     showToast('Logged Out', 'Employee session closed.');
   };
