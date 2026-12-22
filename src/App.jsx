@@ -6534,6 +6534,26 @@ const paymentSummary = useMemo(() => {
                                 <Clock className="w-3.5 h-3.5" /> {app.status}
                               </span>
                             </div>
+                            {(() => {
+  const stepIdx =
+    app.status === 'Draft - Pending Student Review' ? 0 :
+    app.status === 'Pending Payment' ? 1 :
+    app.status === 'Application Submitted' || app.status === 'Under Review' ? 2 :
+    app.status === 'Conditional Offer Issued' || app.status === 'Unconditional Offer Letter Ready' ? 3 : 1;
+  const labels = ['Profile', 'Payment', 'Review', 'Offer'];
+  return (
+    <div className="pt-1">
+      <div className="grid grid-cols-4 gap-2 text-[11px] font-semibold">
+        {labels.map((lbl, idx) => (
+          <div key={lbl} className="space-y-1.5">
+            <div className={`h-1.5 rounded-full ${idx <= stepIdx ? 'bg-blue-600' : 'bg-slate-200'}`} />
+            <span className={idx <= stepIdx ? 'text-slate-900' : 'text-slate-400'}>{lbl}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+})()}
 {(() => {
   const isPendingPay =
     app.payment_status === 'Pending Payment' ||
