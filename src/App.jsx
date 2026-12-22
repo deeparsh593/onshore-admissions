@@ -3716,6 +3716,23 @@ const paymentSummary = useMemo(() => {
     </div>
   );
 })()}
+                                  {app.profile?.payment_receipt?.fileName && (
+  <div className="w-full mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+    <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">
+      Receipt: {app.profile.payment_receipt.fileName}
+    </span>
+    {app.profile.payment_receipt.url && (
+      <a
+        href={app.profile.payment_receipt.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="px-2 py-0.5 rounded-md bg-slate-900 text-white font-semibold hover:bg-slate-800"
+      >
+        View Receipt
+      </a>
+    )}
+  </div>
+)}
                                   {(app.status === 'Conditional Offer Issued' ||
                                     app.status === 'Unconditional Offer Letter Ready') && (
                                     <div className="mt-2 space-y-1">
