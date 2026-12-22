@@ -6494,6 +6494,21 @@ const paymentSummary = useMemo(() => {
                   safeWriteJson('onshore_applications_v1', next);
                   return next;
                 });
+                supabase
+                  .from('applications')
+                  .update({
+                    profile: {
+                      ...(app.profile || {}),
+                      payment_receipt: {
+                        fileName: file.name,
+                        uploadedAt: new Date().toLocaleString(),
+                      },
+                    },
+                  })
+                  .eq('id', app.id)
+                  .then(({ error }) => {
+                    if (error) console.error('Receipt sync error:', error);
+                  });
                 showToast('Receipt Attached', `${file.name} uploaded for ${app.id}.`);
               }}
             />
