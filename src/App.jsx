@@ -6445,20 +6445,8 @@ const paymentSummary = useMemo(() => {
                   `Payment Receipt (${app.id})`,
                   file
                 );
-                setApplications((prev) => {
-                  const next = prev.map((item) =>
-                    item.id === app.id
-                      ? {
-                          ...item,
-                          profile: {
-                            ...(item.profile || {}),
-                            payment_receipt: {
-                              fileName: file.name,
-                              uploadedAt: new Date().toLocaleString(),
-                            },
-                          },
-                        }
-                      : item
+                
+                 
                  const receiptSlotId = `payment_receipt_${app.id}`;
 const receiptStoragePath = `student-docs/${sanitizeFileName(ownerDocKey)}/${receiptSlotId}-${Date.now()}-${sanitizeFileName(file.name)}`;
 
