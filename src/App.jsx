@@ -722,7 +722,6 @@ const startEmployeeSessionTracking = async (emp) => {
             ),
           paid_at: a.paid_at || null,
         }));
-        }));
 
         setApplications((prev) => {
           const byId = new Map(prev.map((x) => [x.id, x]));
