@@ -1297,7 +1297,6 @@ const fullApplicationsPayload = {
      : await supabase.from('applications').insert([
   { id: finalApp.id, ...fullApplicationsPayload },
 ]);
-```[cite: 11]
 
     if (appInsertError) {
       console.error('Supabase applications insert error:', appInsertError);
