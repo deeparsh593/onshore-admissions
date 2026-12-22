@@ -3502,7 +3502,36 @@ const paymentSummary = useMemo(() => {
                     </button>
                   </div>
                 </div>
+{(() => {
+                  const myEmpCode = (loggedInEmployee?.empId || '').toUpperCase();
+                  const myRow = paymentSummary.byEmployee[myEmpCode] || {
+                    pending: {},
+                    received: {},
+                    pendingCount: 0,
+                    paidCount: 0,
+                  };
 
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
+                        <p className="text-[11px] font-bold uppercase text-amber-800">
+                          My Pending Payment ({myRow.pendingCount} files)
+                        </p>
+                        <p className="text-xl font-extrabold text-amber-900 mt-1">
+                          {paymentSummary.formatTotals(myRow.pending)}
+                        </p>
+                      </div>
+                      <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                        <p className="text-[11px] font-bold uppercase text-emerald-800">
+                          My Received Payment ({myRow.paidCount} files)
+                        </p>
+                        <p className="text-xl font-extrabold text-emerald-900 mt-1">
+                          {paymentSummary.formatTotals(myRow.received)}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                   <button
                     type="button"
