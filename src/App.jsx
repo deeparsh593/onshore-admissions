@@ -6568,7 +6568,7 @@ const paymentSummary = useMemo(() => {
     studentDocs[ownerDocKey]?.[`payment_receipt_${app.id}`];
 
   return (
-    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+   <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-blue-50/40 border border-slate-200/90 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
       <div className="space-y-0.5">
         <div className="flex items-center gap-2">
           <span className="font-bold text-slate-700">Payment Status:</span>
