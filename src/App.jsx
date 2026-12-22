@@ -1188,6 +1188,7 @@ const existingDraft = applications.find(
         currentCountry: appForm.currentCountry,
         targetCountry: resolvedTargetCountry,
         applicationPurpose: appForm.applicationPurpose,
+        documents: studentDocs[(currentUser.email || '').toLowerCase()] || {},
       },
     };
 
@@ -3480,15 +3481,14 @@ if (activeSid) {
                         Close
                       </button>
                     </div>
-                    {!studentDocs[openDocStudentEmail] ||
-                    Object.keys(studentDocs[openDocStudentEmail]).length === 0 ? (
+                   {(() => { const studentDocApp = applications.find((a) => (a.student_email || '').toLowerCase() === (openDocStudentEmail || '').toLowerCase()); const docsMap = { ...(studentDocApp?.profile?.documents || {}), ...(studentDocs[openDocStudentEmail] || {}) }; return Object.keys(docsMap).length === 0 ? (
                       <p className="text-sm text-slate-500">
                         This student has not uploaded any documents yet.
                       </p>
                     ) : (
                       <div className="space-y-2">
                         {ALL_DOC_SLOTS.map((slot) => {
-                          const item = studentDocs[openDocStudentEmail]?.[slot.id];
+                          const item = docsMap[slot.id];
                           if (!item && slot.id === 'current_visa') return null;
                           return (
                             <div
@@ -3517,7 +3517,7 @@ if (activeSid) {
                               )}
                             </div>
                           );
-                        })}
+                        })())}`
                       </div>
                     )}
                   </div>
