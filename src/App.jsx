@@ -1202,6 +1202,7 @@ const existingDraft = applications.find(
    const {
       id: _ignoredId,
       created_at: _ignoredCreatedAt,
+     application_purpose: _ignoredPurpose,
       ...dbPayload
     } = newApp;
 
