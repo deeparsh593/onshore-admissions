@@ -6426,7 +6426,91 @@ const paymentSummary = useMemo(() => {
                                 <Clock className="w-3.5 h-3.5" /> {app.status}
                               </span>
                             </div>
+{(() => {
+  const isPendingPay =
+    app.payment_status === 'Pending Payment' ||
+    app.status === 'Pending Payment';
+  const amountVal =
+    Number(app.payment_amount ?? app.profile?.payment_amount) || 0;
+  const curVal =
+    app.payment_currency ||
+    getCurrencyForCountry(app.target_country || app.current_country);
+  const receiptDoc =
+    app.profile?.payment_receipt ||
+    studentDocs[ownerDocKey]?.[`payment_receipt_${app.id}`];
 
+  return (
+    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="space-y-0.5">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-slate-700">Payment Status:</span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full font-bold ${
+              isPendingPay
+                ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+            }`}
+          >
+            {isPendingPay ? 'Pending Payment' : 'Paid'}
+          </span>
+        </div>
+        <p className="text-slate-600">
+          Amount: <strong>{amountVal > 0 ? `${amountVal} ${curVal}` : 'To be confirmed'}</strong>
+          {receiptDoc?.fileName ? ` • Receipt: ${receiptDoc.fileName}` : ''}
+        </p>
+      </div>
+
+      {isPendingPay && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold">
+            {receiptDoc ? 'Replace Receipt' : 'Upload Receipt'}
+            <input
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                await handleDocUpload(
+                  `payment_receipt_${app.id}`,
+                  `Payment Receipt (${app.id})`,
+                  file
+                );
+                setApplications((prev) => {
+                  const next = prev.map((item) =>
+                    item.id === app.id
+                      ? {
+                          ...item,
+                          profile: {
+                            ...(item.profile || {}),
+                            payment_receipt: {
+                              fileName: file.name,
+                              uploadedAt: new Date().toLocaleString(),
+                            },
+                          },
+                        }
+                      : item
+                  );
+                  safeWriteJson('onshore_applications_v1', next);
+                  return next;
+                });
+                showToast('Receipt Attached', `${file.name} uploaded for ${app.id}.`);
+              }}
+            />
+          </label>
+          <a
+            href={whatsappInquiryUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+          >
+            Payment Help
+          </a>
+        </div>
+      )}
+    </div>
+  );
+})()}
                             <div className="pt-3 border-t border-slate-100 space-y-2.5">
                               <p className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                                 <Bell className="w-3.5 h-3.5 text-amber-600" /> Messages &amp;
