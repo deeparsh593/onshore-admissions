@@ -1227,26 +1227,77 @@ const finalizeApplicationSubmission = async (draftApp, paymentMeta = null) => {
       payment_meta: _ignoredPayMeta,
       ...dbPayload
     } = finalApp;
+const p = typeof profileForm !== 'undefined' ? (profileForm || {}) : {};
+const appObj = typeof finalApp !== 'undefined' ? (finalApp || {}) : {};
+const base = typeof dbPayload !== 'undefined' ? (dbPayload || {}) : {};
+const userObj = typeof currentUser !== 'undefined' ? (currentUser || {}) : {};
 
+const fullApplicationsPayload = {
+  student_name: appObj.studentName ?? base.student_name ?? '',
+  student_email: appObj.studentEmail ?? base.student_email ?? userObj.email ?? '',
+  current_country: p.currentCountry ?? base.current_country ?? '',
+  current_institution: p.currentInstitution ?? base.current_institution ?? '',
+  target_university: base.target_university ?? appObj.university ?? p.targetUniversity ?? '',
+  course: base.course ?? appObj.course ?? p.course ?? '',
+  intake: base.intake ?? appObj.intake ?? p.intake ?? '',
+  status: base.status ?? appObj.status ?? 'Under Review',
+  submitted_date: base.submitted_date ?? appObj.submittedDate ?? new Date().toISOString(),
+  docs: Array.isArray(base.docs) ? base.docs : (appObj.docs || []),
+  offer_ready: Boolean(base.offer_ready ?? appObj.offerReady ?? false),
+
+  phone: p.phone ?? userObj.phone ?? '',
+  full_name_passport: p.fullNamePassport ?? p.fullName ?? '',
+  alt_phone: p.altPhone ?? '',
+  current_address: p.currentAddress ?? '',
+  permanent_address: p.permanentAddress ?? '',
+  passport_number: p.passportNumber ?? '',
+  passport_expiry: p.passportExpiry ?? '',
+  any_refusal: p.anyRefusal ?? '',
+  refusal_letter: p.refusalLetter ?? '',
+
+  english_exam_type: p.englishExamType ?? '',
+  english_exam_date: p.englishExamDate ?? '',
+  overall_score: p.overallScore ?? '',
+  reading_score: p.readingScore ?? '',
+  listening_score: p.listeningScore ?? '',
+  writing_score: p.writingScore ?? '',
+  speaking_score: p.speakingScore ?? '',
+  other_details: p.otherDetails ?? '',
+  profile_updated: true,
+
+  assigned_emp_id: base.assigned_emp_id ?? appObj.assignedEmpId ?? null,
+  assigned_employee: base.assigned_employee ?? appObj.assignedEmployee ?? null,
+  employee_id: base.employee_id ?? appObj.employeeId ?? null,
+
+  profile: {
+    ...(base.profile || {}),
+    ...(appObj.profile || {}),
+    form_snapshot: p,
+    app_snapshot: appObj,
+  },
+  documents: base.documents ?? appObj.documents ?? {},
+  notes: Array.isArray(base.notes) ? base.notes : (appObj.notes || []),
+
+  target_country: base.target_country ?? appObj.country ?? p.targetCountry ?? '',
+  target_institution: base.target_institution ?? appObj.university ?? p.targetUniversity ?? '',
+  target_course: base.target_course ?? appObj.course ?? p.course ?? '',
+  offer_letter_url: base.offer_letter_url ?? appObj.offerLetterUrl ?? null,
+
+  student_phone: p.altPhone ?? p.phone ?? userObj.phone ?? '',
+  payment_status: base.payment_status ?? appObj.paymentStatus ?? 'Pending Payment',
+  payment_amount: Number(base.payment_amount ?? appObj.paymentAmount ?? 0),
+  payment_currency: base.payment_currency ?? appObj.paymentCurrency ?? 'CAD',
+  paid_at: base.paid_at ?? appObj.paidAt ?? null,
+};
     const { error: appInsertError } = existingDraft
       ? await supabase
           .from('applications')
-          .update({
-            ...dbPayload,
-            student_phone: profileForm.altPhone || currentUser.phone || '',
-            target_institution: dbPayload.target_university,
-            target_course: dbPayload.course,
-          })
+        .update(fullApplicationsPayload)
           .eq('id', existingDraft.id)
-      : await supabase.from('applications').insert([
-          {
-            id: finalApp.id,
-            ...dbPayload,
-            student_phone: profileForm.altPhone || currentUser.phone || '',
-            target_institution: dbPayload.target_university,
-            target_course: dbPayload.course,
-          },
-        ]);
+     : await supabase.from('applications').insert([
+  { id: finalApp.id, ...fullApplicationsPayload },
+]);
+```[cite: 11]
 
     if (appInsertError) {
       console.error('Supabase applications insert error:', appInsertError);
