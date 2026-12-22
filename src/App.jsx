@@ -251,6 +251,27 @@ async function uploadFileToSupabaseStorage(storagePath, file) {
   const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(storagePath);
   return data?.publicUrl || '';
 }
+const PAYMENT_GATEWAY_ENABLED = false;
+
+function getCurrencyForCountry(country = 'Canada') {
+  const map = {
+    Canada: 'CAD',
+    UK: 'GBP',
+    USA: 'USD',
+    Australia: 'AUD',
+  };
+  return map[country] || 'USD';
+}
+
+function parseFeeAmount(rawFee) {
+  if (typeof rawFee === 'number') return Number.isFinite(rawFee) ? rawFee : 0;
+  const str = String(rawFee || '').toLowerCase().trim();
+  if (!str || str.includes('free') || str.includes('waived') || str.includes('zero')) {
+    return 0;
+  }
+  const match = str.match(/(\d+(?:\.\d+)?)/);
+  return match ? parseFloat(match[1]) : 0;
+}
 
 export default function App() {
   const [portalMode, setPortalMode] = useState(() => detectPortalModeFromUrl());
@@ -506,7 +527,7 @@ const handleAuthSubmit = async (e) => {
   );
   const [loadingApps, setLoadingApps] = useState(false);
   const [submittingApp, setSubmittingApp] = useState(false);
-
+const [pendingCheckout, setPendingCheckout] = useState(null);
   useEffect(() => {
     safeWriteJson('onshore_applications_v1', applications);
   }, [applications]);
@@ -1062,7 +1083,34 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
       course,
     }));
   };
+const selectedCourseMeta = useMemo(() => {
+    const list = Array.isArray(universities) ? universities : [];
+    return (
+      list.find(
+        (u) =>
+          u.country === effectiveTargetCountry &&
+          (u.universityName || u.name) === (appForm.targetUniversity || '') &&
+          (u.courseName === appForm.course || (u.courses || []).includes(appForm.course))
+      ) || null
+    );
+  }, [universities, effectiveTargetCountry, appForm.targetUniversity, appForm.course]);
 
+  const checkoutQuote = useMemo(() => {
+    const currency = getCurrencyForCountry(effectiveTargetCountry);
+    const isUK = effectiveTargetCountry === 'UK';
+    const appFee = isUK ? 0 : parseFeeAmount(selectedCourseMeta?.applicationFee);
+    const submissionFee = 25;
+    const totalFee = appFee + submissionFee;
+    return {
+      currency,
+      appFee,
+      submissionFee,
+      totalFee,
+      rawAppFeeText: isUK
+        ? '0 GBP (Waived)'
+        : selectedCourseMeta?.applicationFee || `${appFee} ${currency}`,
+    };
+  }, [effectiveTargetCountry, selectedCourseMeta]);
   const handleApplicationSubmit = async (e) => {
     e.preventDefault();
     if (!currentUser) return;
@@ -1081,12 +1129,7 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
       );
       return;
     }
-    setSubmittingApp(true);
-const existingDraft = applications.find(
-      (a) =>
-        (a.student_email || '').toLowerCase() === (currentUser.email || '').toLowerCase() &&
-        a.status === 'Draft - Pending Student Review'
-    );
+
     const uniqueSuffix = `${Date.now().toString().slice(-4)}`;
     const resolvedTargetCountry = effectiveTargetCountry;
     const resolvedTargetUni =
@@ -1099,8 +1142,8 @@ const existingDraft = applications.find(
       ? (appForm.currentInstitution || '').trim()
       : `${appForm.currentCountry} (${appForm.applicationPurpose})`;
 
-    const newApp = {
-      id: existingDraft ? existingDraft.id : `APP-${uniqueSuffix}`,
+    const draftApp = {
+      id: `APP-${uniqueSuffix}`,
       student_name: profileForm.fullNamePassport || currentUser.name,
       student_email: currentUser.email,
       current_country: appForm.currentCountry,
@@ -1110,7 +1153,7 @@ const existingDraft = applications.find(
       target_university: resolvedTargetUni,
       course: resolvedCourse,
       intake: appForm.intake,
-      status: 'Application Submitted',
+      status: 'Pending Payment',
       offer_ready: false,
       created_at: new Date().toISOString().slice(0, 10),
       profile: {
@@ -1122,20 +1165,51 @@ const existingDraft = applications.find(
       },
     };
 
-   setApplications((prev) => {
+    setPendingCheckout({
+      draftApp,
+      quote: { ...checkoutQuote },
+    });
+const finalizeApplicationSubmission = async (draftApp, paymentMeta = null) => {
+    if (!draftApp || !currentUser) return;
+    setSubmittingApp(true);
+
+    const existingDraft = applications.find(
+      (a) =>
+        (a.student_email || '').toLowerCase() === (currentUser.email || '').toLowerCase() &&
+        a.status === 'Draft - Pending Student Review'
+    );
+
+    const paymentInfo = paymentMeta || {
+      paymentStatus: 'Pending Payment',
+      gatewayMode: PAYMENT_GATEWAY_ENABLED ? 'live' : 'pending_invoice',
+      currency: checkoutQuote.currency,
+      applicationFee: checkoutQuote.appFee,
+      submissionFee: checkoutQuote.submissionFee,
+      totalFee: checkoutQuote.totalFee,
+    };
+
+    const finalApp = {
+      ...draftApp,
+      status: 'Pending Payment',
+      payment_status: paymentInfo.paymentStatus,
+      payment_meta: paymentInfo,
+    };
+
+    setApplications((prev) => {
       const nextList = existingDraft
-        ? prev.map((a) => (a.id === existingDraft.id ? { ...a, ...newApp } : a))
-        : [newApp, ...prev];
+        ? prev.map((a) => (a.id === existingDraft.id ? { ...a, ...finalApp } : a))
+        : [finalApp, ...prev];
       safeWriteJson('onshore_applications_v1', nextList);
       return nextList;
     });
 
-   const {
+    const {
       id: _ignoredId,
       created_at: _ignoredCreatedAt,
-     application_purpose: _ignoredPurpose,
+      application_purpose: _ignoredPurpose,
+      payment_meta: _ignoredPayMeta,
       ...dbPayload
-    } = newApp;
+    } = finalApp;
 
     const { error: appInsertError } = existingDraft
       ? await supabase
@@ -1149,7 +1223,7 @@ const existingDraft = applications.find(
           .eq('id', existingDraft.id)
       : await supabase.from('applications').insert([
           {
-            id: newApp.id,
+            id: finalApp.id,
             ...dbPayload,
             student_phone: profileForm.altPhone || currentUser.phone || '',
             target_institution: dbPayload.target_university,
@@ -1163,29 +1237,30 @@ const existingDraft = applications.find(
     }
 
     await sendFormSubmitEmail({
-      _subject: `New Application Submitted: ${newApp.id} - ${newApp.student_name}`,
-      Event_Type: 'Application Submitted',
-      Reference_ID: newApp.id,
-      Student_Name: newApp.student_name,
-      Student_Email: newApp.student_email,
+      _subject: `Application (Pending Payment): ${finalApp.id} - ${finalApp.student_name}`,
+      Event_Type: 'Application Pending Payment',
+      Reference_ID: finalApp.id,
+      Student_Name: finalApp.student_name,
+      Student_Email: finalApp.student_email,
       Phone: profileForm.altPhone || currentUser.phone || 'N/A',
-      Current_Country: newApp.current_country,
-      Target_Country: resolvedTargetCountry,
+      Current_Country: finalApp.current_country,
+      Target_Country: finalApp.target_country,
       Purpose: appForm.applicationPurpose,
-      Current_Institution: showCurrentInstitutionField
-        ? appForm.currentInstitution || 'N/A'
-        : 'Not Applicable (Country Change / Offshore)',
-      Target_Institution: newApp.target_university,
-      Course: newApp.course,
-      Intake: newApp.intake,
-      Passport_Number: profileForm.passportNumber || 'N/A',
-      English_Test: `${profileForm.englishExamType} (${profileForm.overallScore || 'N/A'})`,
+      Current_Institution: finalApp.current_institution,
+      Target_Institution: finalApp.target_university,
+      Course: finalApp.course,
+      Intake: finalApp.intake,
+      Fee_Summary: `${paymentInfo.totalFee} ${paymentInfo.currency} (App: ${paymentInfo.applicationFee}, Submission: ${paymentInfo.submissionFee})`,
+      Payment_Status: paymentInfo.paymentStatus,
     });
 
+    setPendingCheckout(null);
     setSubmittingApp(false);
-    showToast('Application Submitted', `Reference ID: ${newApp.id}`);
+    showToast(
+      'Application Saved (Pending Payment)',
+      `Ref ID: ${finalApp.id} • ${paymentInfo.totalFee} ${paymentInfo.currency}`
+    );
   };
-
   const [noteModalApp, setNoteModalApp] = useState(null);
   const [noteDocRequirement, setNoteDocRequirement] = useState('');
   const [noteMessageText, setNoteMessageText] = useState('');
@@ -2166,7 +2241,103 @@ if (activeSid) {
           {toast.message && <p className="text-xs text-slate-300 mt-0.5">{toast.message}</p>}
         </div>
       )}
+{/* Fee Checkout / Payment Modal (Pending Gateway Mode) */}
+      {pendingCheckout && (
+        <div className="fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-mono text-amber-300">
+                  {pendingCheckout.draftApp?.id}
+                </span>
+                <h3 className="font-bold text-lg">Application Fee Checkout</h3>
+              </div>
+              <button
+                type="button"
+                disabled={submittingApp}
+                onClick={() => setPendingCheckout(null)}
+                className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
+            <div className="p-6 space-y-4 text-sm">
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                <strong>Notice:</strong> Online payment gateway is not active yet. Submit to lock
+                your application in <strong>Pending Payment</strong> status and receive payment
+                instructions.
+              </div>
+
+              <div className="space-y-1.5 text-xs bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <p>
+                  <strong>Target Country:</strong> {pendingCheckout.draftApp?.target_country}
+                </p>
+                <p>
+                  <strong>Institution:</strong> {pendingCheckout.draftApp?.target_university}
+                </p>
+                <p>
+                  <strong>Course:</strong> {pendingCheckout.draftApp?.course}
+                </p>
+                <p>
+                  <strong>Intake:</strong> {pendingCheckout.draftApp?.intake}
+                </p>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-200 pt-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">University Application Fee</span>
+                  <span className="font-bold text-slate-900">
+                    {pendingCheckout.quote?.appFee} {pendingCheckout.quote?.currency}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Submission Fee</span>
+                  <span className="font-bold text-slate-900">
+                    {pendingCheckout.quote?.submissionFee} {pendingCheckout.quote?.currency}
+                  </span>
+                </div>
+                <div className="flex justify-between text-base font-extrabold border-t border-slate-200 pt-2">
+                  <span>Total Payable</span>
+                  <span className="text-blue-700">
+                    {pendingCheckout.quote?.totalFee} {pendingCheckout.quote?.currency}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={submittingApp}
+                  onClick={() => setPendingCheckout(null)}
+                  className="flex-1 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold text-xs"
+                >
+                  Back / Edit
+                </button>
+                <button
+                  type="button"
+                  disabled={submittingApp}
+                  onClick={() =>
+                    finalizeApplicationSubmission(pendingCheckout.draftApp, {
+                      paymentStatus: 'Pending Payment',
+                      gatewayMode: PAYMENT_GATEWAY_ENABLED ? 'live' : 'pending_invoice',
+                      currency: pendingCheckout.quote?.currency || 'CAD',
+                      applicationFee: pendingCheckout.quote?.appFee ?? 0,
+                      submissionFee: pendingCheckout.quote?.submissionFee ?? 25,
+                      totalFee: pendingCheckout.quote?.totalFee ?? 25,
+                    })
+                  }
+                  className="flex-1 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs disabled:opacity-50"
+                >
+                  {submittingApp
+                    ? 'Saving...'
+                    : 'Confirm & Submit (Pending Payment)'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Manual Add Student Modal (Admin & Employee) */}
       {manualModalOpen && (
         <div className="fixed inset-0 z-[75] bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
