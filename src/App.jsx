@@ -1169,6 +1169,7 @@ const selectedCourseMeta = useMemo(() => {
       draftApp,
       quote: { ...checkoutQuote },
     });
+    };
 const finalizeApplicationSubmission = async (draftApp, paymentMeta = null) => {
     if (!draftApp || !currentUser) return;
     setSubmittingApp(true);
