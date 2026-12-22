@@ -6459,25 +6459,41 @@ const paymentSummary = useMemo(() => {
                           },
                         }
                       : item
-                  );
-                  safeWriteJson('onshore_applications_v1', next);
-                  return next;
-                });
-                supabase
-                  .from('applications')
-                  .update({
-                    profile: {
-                      ...(app.profile || {}),
-                      payment_receipt: {
-                        fileName: file.name,
-                        uploadedAt: new Date().toLocaleString(),
-                      },
-                    },
-                  })
-                  .eq('id', app.id)
-                  .then(({ error }) => {
-                    if (error) console.error('Receipt sync error:', error);
-                  });
+                 const receiptSlotId = `payment_receipt_${app.id}`;
+const receiptStoragePath = `student-docs/${sanitizeFileName(ownerDocKey)}/${receiptSlotId}-${Date.now()}-${sanitizeFileName(file.name)}`;
+
+let receiptUrl = '';
+try {
+  receiptUrl = await uploadFileToSupabaseStorage(receiptStoragePath, file);
+} catch (err) {
+  console.error('Receipt storage upload error:', err);
+}
+
+const updatedProfile = {
+  ...(app.profile || {}),
+  payment_receipt: {
+    fileName: file.name,
+    uploadedAt: new Date().toLocaleString(),
+    storagePath: receiptStoragePath,
+    url: receiptUrl,
+  },
+};
+
+setApplications((prev) => {
+  const next = prev.map((item) =>
+    item.id === app.id ? { ...item, profile: updatedProfile } : item
+  );
+  safeWriteJson('onshore_applications_v1', next);
+  return next;
+});
+
+supabase
+  .from('applications')
+  .update({ profile: updatedProfile })
+  .eq('id', app.id)
+  .then(({ error }) => {
+    if (error) console.error('Receipt sync error:', error);
+  });
                 showToast('Receipt Attached', `${file.name} uploaded for ${app.id}.`);
               }}
             />
