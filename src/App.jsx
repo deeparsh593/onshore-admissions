@@ -3712,6 +3712,41 @@ const paymentSummary = useMemo(() => {
                                       </option>
                                     ))}
                                   </select>
+                                  {(() => {
+  const isPendingPay =
+    app.payment_status === 'Pending Payment' ||
+    app.status === 'Pending Payment';
+  const amountVal =
+    Number(app.payment_amount ?? app.profile?.payment_amount) || 0;
+  const curVal =
+    app.payment_currency ||
+    getCurrencyForCountry(app.target_country || app.current_country);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 mt-2">
+      <span
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+          isPendingPay
+            ? 'bg-amber-100 text-amber-800 border border-amber-200'
+            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+        }`}
+      >
+        {isPendingPay ? 'Pending Payment' : 'Paid'}
+        {amountVal > 0 ? ` • ${amountVal} ${curVal}` : ''}
+      </span>
+
+      {isPendingPay && (
+        <button
+          type="button"
+          onClick={() => handleMarkApplicationPaid(app.id)}
+          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition"
+        >
+          Mark Paid
+        </button>
+      )}
+    </div>
+  );
+})()}
                                   {(app.status === 'Conditional Offer Issued' ||
                                     app.status === 'Unconditional Offer Letter Ready') && (
                                     <div className="mt-2 space-y-1">
