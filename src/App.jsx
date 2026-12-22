@@ -116,6 +116,7 @@ const DESTINATION_SLIDES = [
 
 const STATUS_STEPS = [
   'Draft - Pending Student Review',
+  'Pending Payment',
   'Application Submitted',
   'Under Review',
   'Conditional Offer Issued',
@@ -708,6 +709,19 @@ const startEmployeeSessionTracking = async (emp) => {
           offer_ready: Boolean(a.offer_ready),
           profile: a.profile || {},
           created_at: a.created_at ? String(a.created_at).slice(0, 10) : '',
+          created_at: a.created_at ? String(a.created_at).slice(0, 10) : '',
+          payment_status:
+            a.payment_status ||
+            (a.status === 'Pending Payment' ? 'Pending Payment' : 'Paid'),
+          payment_amount:
+            Number(a.payment_amount ?? a.profile?.payment_amount) || 0,
+          payment_currency:
+            a.payment_currency ||
+            getCurrencyForCountry(
+              a.target_country || a.profile?.targetCountry || a.current_country
+            ),
+          paid_at: a.paid_at || null,
+        }));
         }));
 
         setApplications((prev) => {
@@ -1189,10 +1203,13 @@ const finalizeApplicationSubmission = async (draftApp, paymentMeta = null) => {
       totalFee: checkoutQuote.totalFee,
     };
 
-    const finalApp = {
+   const finalApp = {
       ...draftApp,
       status: 'Pending Payment',
       payment_status: paymentInfo.paymentStatus,
+      payment_amount: Number(paymentInfo.totalFee) || 0,
+      payment_currency:
+        paymentInfo.currency || getCurrencyForCountry(draftApp.target_country),
       payment_meta: paymentInfo,
     };
 
@@ -1876,7 +1893,44 @@ if (activeSid) {
       showToast('Incorrect Passcode', 'Please enter the valid admin passcode.');
     }
   };
+const handleMarkApplicationPaid = (appId) => {
+    const paidAtIso = new Date().toISOString();
+    setApplications((prev) => {
+      const next = prev.map((app) =>
+        app.id === appId
+          ? {
+              ...app,
+              payment_status: 'Paid',
+              paid_at: paidAtIso,
+              status:
+                app.status === 'Pending Payment' ? 'Application Submitted' : app.status,
+            }
+          : app
+      );
+      safeWriteJson('onshore_applications_v1', next);
+      return next;
+    });
 
+    const targetApp = applications.find((a) => a.id === appId);
+    const nextStatus =
+      targetApp?.status === 'Pending Payment'
+        ? 'Application Submitted'
+        : targetApp?.status;
+
+    supabase
+      .from('applications')
+      .update({
+        payment_status: 'Paid',
+        paid_at: paidAtIso,
+        ...(nextStatus ? { status: nextStatus } : {}),
+      })
+      .eq('id', appId)
+      .then(({ error }) => {
+        if (error) console.error('Supabase mark paid error:', error);
+      });
+
+    showToast('Payment Marked Paid', `${appId} is now Paid & moved forward.`);
+  };
   const updateApplicationStatus = (appId, newStatus) => {
     const isOfferReady =
       newStatus === 'Conditional Offer Issued' ||
@@ -2202,7 +2256,99 @@ if (activeSid) {
       return matchesStatus && matchesCountry && matchesQuery;
     });
   }, [applications, adminStatusTab, adminCountryTab, adminSearchQuery]);
+const paymentSummary = useMemo(() => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonthKey = `${currentYear}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
+    const addToMap = (map, currency, amount) => {
+      const code = currency || 'CAD';
+      map[code] = (map[code] || 0) + (Number(amount) || 0);
+    };
+
+    const pendingTotal = {};
+    const monthlyReceived = {};
+    const yearlyReceived = {};
+    const totalReceivedTillDate = {};
+    const byEmployee = {};
+
+    const getAppAmount = (app) => {
+      const direct = Number(app.payment_amount ?? app.profile?.payment_amount);
+      if (Number.isFinite(direct) && direct > 0) return direct;
+      const currency = app.payment_currency || getCurrencyForCountry(app.target_country || app.current_country);
+      const isUK = (app.target_country || app.current_country) === 'UK';
+      const meta = universities.find(
+        (u) =>
+          u.country === (app.target_country || app.current_country) &&
+          (u.universityName || u.name) === app.target_university &&
+          (u.courseName === app.course || (u.courses || []).includes(app.course))
+      );
+      const appFee = isUK ? 0 : parseFeeAmount(meta?.applicationFee);
+      return appFee + 25;
+    };
+
+    applications.forEach((app) => {
+      const currency =
+        app.payment_currency ||
+        getCurrencyForCountry(app.target_country || app.current_country);
+      const amount = getAppAmount(app);
+      const isPending =
+        app.payment_status === 'Pending Payment' || app.status === 'Pending Payment';
+
+      const empCode = (appAssignments[app.id] || 'UNASSIGNED').toUpperCase();
+      if (!byEmployee[empCode]) {
+        byEmployee[empCode] = {
+          empId: empCode,
+          pending: {},
+          received: {},
+          pendingCount: 0,
+          paidCount: 0,
+        };
+      }
+
+      if (isPending) {
+        addToMap(pendingTotal, currency, amount);
+        addToMap(byEmployee[empCode].pending, currency, amount);
+        byEmployee[empCode].pendingCount += 1;
+      } else {
+        addToMap(totalReceivedTillDate, currency, amount);
+        addToMap(byEmployee[empCode].received, currency, amount);
+        byEmployee[empCode].paidCount += 1;
+
+        const paidDateRaw = app.paid_at || app.created_at;
+        const paidDate = paidDateRaw ? new Date(paidDateRaw) : now;
+        if (!Number.isNaN(paidDate.getTime())) {
+          const yr = paidDate.getFullYear();
+          const mKey = `${yr}-${String(paidDate.getMonth() + 1).padStart(2, '0')}`;
+          if (yr === currentYear) {
+            addToMap(yearlyReceived, currency, amount);
+          }
+          if (mKey === currentMonthKey) {
+            addToMap(monthlyReceived, currency, amount);
+          }
+        }
+      }
+    });
+
+    const formatTotals = (map) => {
+      const entries = Object.entries(map).filter(([, v]) => v > 0);
+      if (entries.length === 0) return '0';
+      return entries.map(([cur, val]) => `${val} ${cur}`).join(' • ');
+    };
+
+    return {
+      pendingTotal,
+      monthlyReceived,
+      yearlyReceived,
+      totalReceivedTillDate,
+      byEmployee,
+      pendingLabel: formatTotals(pendingTotal),
+      monthlyLabel: formatTotals(monthlyReceived),
+      yearlyLabel: formatTotals(yearlyReceived),
+      totalReceivedLabel: formatTotals(totalReceivedTillDate),
+      formatTotals,
+    };
+  }, [applications, appAssignments, universities]);
   const unreadAdminRepliesTotal = useMemo(
     () => studentNotes.filter((n) => n.sender === 'student' && !n.adminRead).length,
     [studentNotes]
@@ -3975,7 +4121,92 @@ if (activeSid) {
                         </div>
                       );
                     })()}
+<div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+                          <div>
+                            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+                              Payment Summary (Total &amp; Received)
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-3">
+                              <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200">
+                                <p className="text-[11px] font-bold uppercase text-amber-800">
+                                  Total Pending Payment
+                                </p>
+                                <p className="text-xl font-extrabold text-amber-900 mt-1">
+                                  {paymentSummary.pendingLabel}
+                                </p>
+                              </div>
+                              <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200">
+                                <p className="text-[11px] font-bold uppercase text-blue-800">
+                                  Monthly Received
+                                </p>
+                                <p className="text-xl font-extrabold text-blue-900 mt-1">
+                                  {paymentSummary.monthlyLabel}
+                                </p>
+                              </div>
+                              <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200">
+                                <p className="text-[11px] font-bold uppercase text-indigo-800">
+                                  Yearly Received
+                                </p>
+                                <p className="text-xl font-extrabold text-indigo-900 mt-1">
+                                  {paymentSummary.yearlyLabel}
+                                </p>
+                              </div>
+                              <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                                <p className="text-[11px] font-bold uppercase text-emerald-800">
+                                  Total Received Till Date
+                                </p>
+                                <p className="text-xl font-extrabold text-emerald-900 mt-1">
+                                  {paymentSummary.totalReceivedLabel}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
 
+                          <div className="pt-4 border-t border-slate-100">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                              Employee-Wise Pending &amp; Received Payments
+                            </h3>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-xs">
+                                <thead>
+                                  <tr className="border-b border-slate-200 text-slate-500 uppercase">
+                                    <th className="py-2 pr-4">Employee</th>
+                                    <th className="py-2 pr-4">Pending Files</th>
+                                    <th className="py-2 pr-4">Pending Amount</th>
+                                    <th className="py-2 pr-4">Paid Files</th>
+                                    <th className="py-2">Received Amount</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {Object.values(paymentSummary.byEmployee).map((row) => {
+                                    const empObj = employees.find(
+                                      (e) => (e.empId || '').toUpperCase() === row.empId
+                                    );
+                                    return (
+                                      <tr key={row.empId}>
+                                        <td className="py-2.5 pr-4 font-semibold text-slate-900">
+                                          {empObj ? `${empObj.name} (${row.empId})` : row.empId}
+                                        </td>
+                                        <td className="py-2.5 pr-4 font-bold text-amber-700">
+                                          {row.pendingCount}
+                                        </td>
+                                        <td className="py-2.5 pr-4 font-semibold text-amber-900">
+                                          {paymentSummary.formatTotals(row.pending)}
+                                        </td>
+                                        <td className="py-2.5 pr-4 font-bold text-emerald-700">
+                                          {row.paidCount}
+                                        </td>
+                                        <td className="py-2.5 font-semibold text-emerald-900">
+                                          {paymentSummary.formatTotals(row.received)}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        </div>
                         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
                           <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-4">
                             Applications by Country
@@ -4179,6 +4410,39 @@ if (activeSid) {
                                               </option>
                                             ))}
                                           </select>
+                                          {(() => {
+  const isPendingPay =
+    app.payment_status === 'Pending Payment' || app.status === 'Pending Payment';
+  const amountVal = Number(app.payment_amount ?? app.profile?.payment_amount) || 0;
+  const curVal =
+    app.payment_currency ||
+    getCurrencyForCountry(app.target_country || app.current_country);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 mt-2">
+      <span
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+          isPendingPay
+            ? 'bg-amber-100 text-amber-800 border border-amber-200'
+            : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+        }`}
+      >
+        {isPendingPay ? 'Pending Payment' : 'Paid'}
+        {amountVal > 0 ? ` • ${amountVal} ${curVal}` : ''}
+      </span>
+
+      {isPendingPay && (
+        <button
+          type="button"
+          onClick={() => handleMarkApplicationPaid(app.id)}
+          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition"
+        >
+          Mark Paid
+        </button>
+      )}
+    </div>
+  );
+})()}
                                           {(app.status === 'Conditional Offer Issued' ||
                                             app.status ===
                                               'Unconditional Offer Letter Ready') && (
