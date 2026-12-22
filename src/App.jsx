@@ -1237,7 +1237,7 @@ const finalizeApplicationSubmission = async (draftApp, paymentMeta = null) => {
       showToast('Database Sync Warning', appInsertError.message);
     }
 
-    await sendFormSubmitEmail({
+     sendFormSubmitEmail({
       _subject: `Application (Pending Payment): ${finalApp.id} - ${finalApp.student_name}`,
       Event_Type: 'Application Pending Payment',
       Reference_ID: finalApp.id,
@@ -1253,7 +1253,7 @@ const finalizeApplicationSubmission = async (draftApp, paymentMeta = null) => {
       Intake: finalApp.intake,
       Fee_Summary: `${paymentInfo.totalFee} ${paymentInfo.currency} (App: ${paymentInfo.applicationFee}, Submission: ${paymentInfo.submissionFee})`,
       Payment_Status: paymentInfo.paymentStatus,
-    });
+    }).catch(() => {});
 
     setPendingCheckout(null);
     setSubmittingApp(false);
