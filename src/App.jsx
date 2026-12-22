@@ -1152,7 +1152,11 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
       return;
     }
     setSubmittingApp(true);
-
+const existingDraft = applications.find(
+      (a) =>
+        (a.student_email || '').toLowerCase() === (currentUser.email || '').toLowerCase() &&
+        a.status === 'Draft - Pending Student Review'
+    );
     const uniqueSuffix = `${Date.now().toString().slice(-4)}`;
     const resolvedTargetCountry = effectiveTargetCountry;
     const resolvedTargetUni =
@@ -1166,7 +1170,7 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
       : `${appForm.currentCountry} (${appForm.applicationPurpose})`;
 
     const newApp = {
-      id: `APP-${uniqueSuffix}`,
+      id: existingDraft ? existingDraft.id : `APP-${uniqueSuffix}`,
       student_name: profileForm.fullNamePassport || currentUser.name,
       student_email: currentUser.email,
       current_country: appForm.currentCountry,
@@ -1187,31 +1191,39 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
       },
     };
 
-    setApplications((prev) => {
-      const nextList = [newApp, ...prev];
+   setApplications((prev) => {
+      const nextList = existingDraft
+        ? prev.map((a) => (a.id === existingDraft.id ? { ...a, ...newApp } : a))
+        : [newApp, ...prev];
       safeWriteJson('onshore_applications_v1', nextList);
       return nextList;
     });
 
-    const { error: appInsertError } = await supabase.from('applications').insert([
-      {
-        id: newApp.id,
-        student_name: newApp.student_name,
-        student_email: newApp.student_email,
-        student_phone: profileForm.altPhone || currentUser.phone || '',
-        current_country: newApp.current_country,
-        current_institution: newApp.current_institution,
-        target_country: resolvedTargetCountry,
-        target_institution: newApp.target_university,
-        target_course: newApp.course,
-        target_university: newApp.target_university,
-        course: newApp.course,
-        intake: newApp.intake,
-        status: newApp.status,
-        offer_ready: false,
-        profile: newApp.profile,
-      },
-    ]);
+   const {
+      id: _ignoredId,
+      created_at: _ignoredCreatedAt,
+      ...dbPayload
+    } = newApp;
+
+    const { error: appInsertError } = existingDraft
+      ? await supabase
+          .from('applications')
+          .update({
+            ...dbPayload,
+            student_phone: profileForm.altPhone || currentUser.phone || '',
+            target_institution: dbPayload.target_university,
+            target_course: dbPayload.course,
+          })
+          .eq('id', existingDraft.id)
+      : await supabase.from('applications').insert([
+          {
+            id: newApp.id,
+            ...dbPayload,
+            student_phone: profileForm.altPhone || currentUser.phone || '',
+            target_institution: dbPayload.target_university,
+            target_course: dbPayload.course,
+          },
+        ]);
 
     if (appInsertError) {
       console.error('Supabase applications insert error:', appInsertError);
