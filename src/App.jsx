@@ -3517,7 +3517,7 @@ if (activeSid) {
                               )}
                             </div>
                           );
-                     )})
+                    })}
                       </div>
                     )}
                   </div>
