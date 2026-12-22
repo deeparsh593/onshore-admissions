@@ -340,24 +340,24 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
-  useEffect(() => {
-  if (typeof window === 'undefined') return;
-  const params = new URLSearchParams(window.location.search);
-  const portalParam = params.get('portal');
-  const modeParam = params.get('mode');
-  const emailParam = (params.get('email') || '').trim().toLowerCase();
+ useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const portalParam = params.get('portal');
+    const modeParam = params.get('mode');
+    const emailParam = (params.get('email') || '').trim().toLowerCase();
 
-  if (portalParam === 'student') {
-    setPortalMode('student');
-    if (modeParam === 'signin' && typeof setAuthMode === 'function') {
-      setAuthMode('signin');
+    if (portalParam === 'student') {
+      setPortalMode('public');
+      setActivePage('student-portal');
+      if (modeParam === 'signin' || modeParam === 'login') {
+        setAuthMode('login');
+      }
+      if (emailParam) {
+        setAuthForm((prev) => ({ ...prev, email: emailParam }));
+      }
     }
-    if (emailParam) {
-      if (typeof setStudentLoginEmail === 'function') setStudentLoginEmail(emailParam);
-      if (typeof setAuthEmail === 'function') setAuthEmail(emailParam);
-    }
-  }
-}, []);
+  }, []);
 
   const navigate = (page) => {
     setPortalMode('public');
@@ -1140,6 +1140,17 @@ const [appProvinceFilter, setAppProvinceFilter] = useState('All');
       showToast('Profile Required', 'Please update your profile form first.');
       return;
     }
+    const uploadedMap = studentDocs[(currentUser.email || '').toLowerCase()] || {};
+    const missingRequiredDocs = activeDocSlots.filter(
+      (slot) => slot.required && !uploadedMap[slot.id]
+    );
+    if (missingRequiredDocs.length > 0) {
+      showToast(
+        'Documents Required',
+        `Please upload: ${missingRequiredDocs.map((d) => d.label).join(', ')}`
+      );
+      return;
+    }
     setSubmittingApp(true);
 
     const uniqueSuffix = `${Date.now().toString().slice(-4)}`;
@@ -1385,7 +1396,7 @@ invite_link: '',
       inviteUrl.searchParams.set('portal', 'student');
       inviteUrl.searchParams.set('mode', 'signin');
       if (cleanEmail) inviteUrl.searchParams.set('email', cleanEmail);
-      inviteUrl.searchParams.set('review_id', newId);
+      
 
       const link = inviteUrl.toString();
       const shareText = [
@@ -2421,7 +2432,7 @@ if (activeSid) {
       )}
 
       {/* Student Review Link Popup (?review_id=APP-XXXX) */}
-      {reviewAppId && reviewApp && (
+      {reviewAppId && reviewApp && currentUser && (
         <div className="fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
             <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
