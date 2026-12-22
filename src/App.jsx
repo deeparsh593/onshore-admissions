@@ -5747,34 +5747,89 @@ const paymentSummary = useMemo(() => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Total Applications Submitted
-                    </p>
-                    <p className="text-3xl font-extrabold text-slate-900 mt-2">
-                      {studentTotalSubmitted}
-                    </p>
-                  </div>
+              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+  <div className="flex items-center gap-4">
+    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-extrabold text-lg flex items-center justify-center shadow-sm shrink-0">
+      {(currentUser.name || 'S').charAt(0).toUpperCase()}
+    </div>
+    <div>
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
+        <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+        Student Account
+      </span>
+      <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 leading-tight">
+        Welcome back, {currentUser.name}
+      </h1>
+      <p className="text-xs sm:text-sm text-slate-500">{currentUser.email}</p>
+    </div>
+  </div>
+  <div className="flex items-center gap-2.5 self-start sm:self-auto">
+    <button
+      type="button"
+      onClick={handleOpenBellPopup}
+      className="relative px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-xs sm:text-sm font-semibold flex items-center gap-2 transition shadow-xs"
+    >
+      <Bell className="w-4 h-4 text-amber-600" />
+      <span>Messages</span>
+      {unreadStudentNotesCount > 0 && (
+        <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-bold">
+          {unreadStudentNotesCount}
+        </span>
+      )}
+    </button>
+    <button
+      type="button"
+      onClick={handleLogout}
+      className="px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-2 transition"
+    >
+      <LogOut className="w-4 h-4" /> Logout
+    </button>
+  </div>
+</div>
 
-                  <div className="bg-white rounded-2xl p-5 border border-emerald-200 shadow-sm">
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                      Total Accepted
-                    </p>
-                    <p className="text-3xl font-extrabold text-emerald-700 mt-2">
-                      {studentTotalAccepted}
-                    </p>
-                  </div>
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+  <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition flex items-center justify-between">
+    <div>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        Total Applications
+      </p>
+      <p className="text-3xl font-extrabold text-slate-900 mt-1.5">
+        {studentTotalSubmitted}
+      </p>
+    </div>
+    <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center">
+      <FileText className="w-5 h-5" />
+    </div>
+  </div>
 
-                  <div className="bg-white rounded-2xl p-5 border border-red-200 shadow-sm">
-                    <p className="text-xs font-bold uppercase tracking-wider text-red-600">
-                      Total Rejected
-                    </p>
-                    <p className="text-3xl font-extrabold text-red-600 mt-2">
-                      {studentTotalRejected}
-                    </p>
-                  </div>
-                </div>
+  <div className="bg-white rounded-2xl p-5 border border-emerald-200/80 shadow-xs hover:shadow-md transition flex items-center justify-between">
+    <div>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+        Accepted / Offers
+      </p>
+      <p className="text-3xl font-extrabold text-emerald-700 mt-1.5">
+        {studentTotalAccepted}
+      </p>
+    </div>
+    <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+      <CheckCircle2 className="w-5 h-5" />
+    </div>
+  </div>
+
+  <div className="bg-white rounded-2xl p-5 border border-red-200/80 shadow-xs hover:shadow-md transition flex items-center justify-between">
+    <div>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-red-600">
+        Total Rejected
+      </p>
+      <p className="text-3xl font-extrabold text-red-600 mt-1.5">
+        {studentTotalRejected}
+      </p>
+    </div>
+    <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+      <X className="w-5 h-5" />
+    </div>
+  </div>
+</div>
 
                 <div className="bg-white rounded-2xl p-6 border border-slate-200 mb-8">
                   <div className="flex items-center justify-between mb-4">
