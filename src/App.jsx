@@ -5900,7 +5900,7 @@ const paymentSummary = useMemo(() => {
   </div>
 </div>
 
-                <div className="bg-white rounded-2xl p-6 border border-slate-200 mb-8">
+                <div id="student-profile-section" className="bg-white rounded-2xl p-6 border border-slate-200 mb-8">
                   <div className="flex items-center justify-between mb-4">
                     <div>
                       <h2 className="text-lg font-bold text-slate-900">
