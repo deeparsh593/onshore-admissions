@@ -5780,6 +5780,8 @@ const paymentSummary = useMemo(() => {
     </button>
   ))}
 </div>
+                {activeStudentTab === 'overview' && (
+  <div className="space-y-6">
 {(() => {
   const coreFields = [
     profileForm.fullNamePassport,
@@ -5921,7 +5923,10 @@ const paymentSummary = useMemo(() => {
     </div>
   </div>
 </div>
+    </div>
+)}
 
+                {activeStudentTab === 'profile' && (
                 <div id="student-profile-section" className="bg-white rounded-2xl p-6 border border-slate-200 mb-8">
                   <div className="flex items-center justify-between mb-4">
                     <div>
@@ -6286,9 +6291,11 @@ const paymentSummary = useMemo(() => {
                     </button>
                   </form>
                 </div>
+                )}
 
                 <div className="grid lg:grid-cols-12 gap-8">
-                  <div className="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200 h-fit">
+                  {activeStudentTab === 'apply' && (
+                  <div className="lg:col-span-12 bg-white rounded-2xl p-6 border border-slate-200 h-fit">
                     <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                       <Upload className="w-5 h-5 text-blue-700" /> Submit New Transfer
                       Application
@@ -6592,8 +6599,9 @@ const paymentSummary = useMemo(() => {
                       </button>
                     </form>
                   </div>
-
-                 <div id="my-applications-section" className="lg:col-span-7 space-y-4">
+)}
+                  {activeStudentTab === 'applications' && (
+                 <div id="my-applications-section" className="lg:col-span-12 space-y-4">
                     <div className="flex items-center justify-between">
                       <h2 className="text-lg font-bold text-slate-900">
                         My Applications ({studentApplications.length})
