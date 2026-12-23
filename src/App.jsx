@@ -710,7 +710,7 @@ const startEmployeeSessionTracking = async (emp) => {
           offer_ready: Boolean(a.offer_ready),
           profile: a.profile || {},
           created_at: a.created_at ? String(a.created_at).slice(0, 10) : '',
-          created_at: a.created_at ? String(a.created_at).slice(0, 10) : '',
+          
           payment_status:
             a.payment_status ||
             (a.status === 'Pending Payment' ? 'Pending Payment' : 'Paid'),
