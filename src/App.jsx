@@ -3785,7 +3785,7 @@ const paymentSummary = useMemo(() => {
       </a>
     )}
   </div>
-                                )})()}
+                                )}
 
                                   {(app.status === 'Conditional Offer Issued' ||
                                     app.status === 'Unconditional Offer Letter Ready') && (
