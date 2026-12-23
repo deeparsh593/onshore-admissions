@@ -6904,7 +6904,57 @@ supabase
           </p>
         </div>
       </footer>
+{/* Concept 1: Mobile Sticky Bottom Navigation (Sirf Mobile Par) */}
+{currentUser && (
+  <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-4 py-2 flex items-center justify-around shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
+    <button
+      type="button"
+      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-slate-600 hover:text-blue-700 transition"
+    >
+      <LayoutDashboard className="w-5 h-5" />
+      <span className="text-[10px] font-bold">Home</span>
+    </button>
 
+    <button
+      type="button"
+      onClick={() => window.scrollTo({ top: 550, behavior: 'smooth' })}
+      className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-slate-600 hover:text-blue-700 transition"
+    >
+      <GraduationCap className="w-5 h-5" />
+      <span className="text-[10px] font-bold">Apply</span>
+    </button>
+
+    <button
+      type="button"
+      onClick={() => {
+        const el = document.getElementById('required-docs-section');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+        else window.scrollTo({ top: 1100, behavior: 'smooth' });
+      }}
+      className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-slate-600 hover:text-blue-700 transition"
+    >
+      <FileText className="w-5 h-5" />
+      <span className="text-[10px] font-bold">Docs</span>
+    </button>
+
+    <button
+      type="button"
+      onClick={handleOpenBellPopup}
+      className="relative flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-slate-600 hover:text-blue-700 transition"
+    >
+      <div className="relative">
+        <Bell className="w-5 h-5" />
+        {unreadStudentNotesCount > 0 && (
+          <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[9px] font-bold text-white">
+            {unreadStudentNotesCount}
+          </span>
+        )}
+      </div>
+      <span className="text-[10px] font-bold">Messages</span>
+    </button>
+  </div>
+)}
       {portalMode === 'public' && activePage === 'home' && (
         <a
           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
