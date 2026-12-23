@@ -5940,6 +5940,7 @@ const paymentSummary = useMemo(() => {
     </button>
   ))}
 </div>
+                    {openProfileSection === 'personal' && (
                     <div className="grid md:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -6043,7 +6044,8 @@ const paymentSummary = useMemo(() => {
                         />
                       </div>
                     </div>
-
+)}
+                    {openProfileSection === 'refusal' && (
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                       <div className="flex flex-wrap items-center gap-6">
                         <span className="text-xs font-semibold text-slate-700">
@@ -6100,7 +6102,8 @@ const paymentSummary = useMemo(() => {
                         </div>
                       )}
                     </div>
-
+)}
+                    {openProfileSection === 'english' && (
                     <div className="grid md:grid-cols-3 gap-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -6248,7 +6251,7 @@ const paymentSummary = useMemo(() => {
                         className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                       />
                     </div>
-
+)}
                     <button
                       type="submit"
                       disabled={updatingProfile}
