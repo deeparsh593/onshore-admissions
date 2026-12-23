@@ -6873,8 +6873,8 @@ supabase
                             )}
                           </div>
                        
-                     )}
-                    
+                     })}
+                    )
                   </div>
                 </div>
               </div>
