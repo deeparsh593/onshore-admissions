@@ -6239,6 +6239,7 @@ const paymentSummary = useMemo(() => {
                     </div>
 
                     <div>
+  <div className="space-y-4">
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
                         Any other detail you want to share
                       </label>
@@ -6252,6 +6253,7 @@ const paymentSummary = useMemo(() => {
                       />
                     </div>
 )}
+                    </div>
                     <button
                       type="submit"
                       disabled={updatingProfile}
