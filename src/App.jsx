@@ -408,7 +408,7 @@ export default function App() {
   });
   const [profileUpdated, setProfileUpdated] = useState(false);
   const [updatingProfile, setUpdatingProfile] = useState(false);
-
+const [openProfileSection, setOpenProfileSection] = useState('personal');
   useEffect(() => {
     if (!currentUser) {
       setProfileUpdated(false);
