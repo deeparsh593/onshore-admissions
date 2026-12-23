@@ -6878,9 +6878,9 @@ supabase
                   </div>
                 </div>
               </div>
-            )}
+       
           </section>
-        )}
+       
 
         {/* ==================== OTHER PUBLIC PAGES ==================== */}
         {portalMode === 'public' && activePage === 'providers' && (
