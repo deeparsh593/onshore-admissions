@@ -5736,27 +5736,6 @@ const paymentSummary = useMemo(() => {
       <p className="text-xs sm:text-sm text-slate-500">{currentUser.email}</p>
     </div>
   </div>
-                <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
-  {[
-    { id: 'overview', label: 'Overview' },
-    { id: 'profile', label: 'My Profile' },
-    { id: 'apply', label: 'New Application' },
-    { id: 'applications', label: `My Applications (${studentApplications.length})` },
-  ].map((tab) => (
-    <button
-      key={tab.id}
-      type="button"
-      onClick={() => setActiveStudentTab(tab.id)}
-      className={`px-4 py-2 rounded-xl text-sm font-bold transition ${
-        activeStudentTab === tab.id
-          ? 'bg-blue-700 text-white shadow-sm'
-          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-      }`}
-    >
-      {tab.label}
-    </button>
-  ))}
-</div>
   <div className="flex items-center gap-2.5 self-start sm:self-auto">
     <button
       type="button"
@@ -5779,6 +5758,27 @@ const paymentSummary = useMemo(() => {
       <LogOut className="w-4 h-4" /> Logout
     </button>
   </div>
+</div>
+                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+  {[
+    { id: 'overview', label: 'Overview' },
+    { id: 'profile', label: 'My Profile' },
+    { id: 'apply', label: 'New Application' },
+    { id: 'applications', label: `My Applications (${studentApplications.length})` },
+  ].map((tab) => (
+    <button
+      key={tab.id}
+      type="button"
+      onClick={() => setActiveStudentTab(tab.id)}
+      className={`px-4 py-2 rounded-xl text-sm font-bold transition ${
+        activeStudentTab === tab.id
+          ? 'bg-blue-700 text-white shadow-sm'
+          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+      }`}
+    >
+      {tab.label}
+    </button>
+  ))}
 </div>
 {(() => {
   const coreFields = [
