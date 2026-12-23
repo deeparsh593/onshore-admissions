@@ -6870,16 +6870,17 @@ supabase
                                   <Download className="w-4 h-4" /> Download Offer Letter
                                 </button>
                               </div>
-                            )}
-                          </div>
-                       
-                     })}
-                    )
-                  </div>
-                </div>
-              </div>
+                          )}
+                       </div>
+                     );
+                   })
+                 )}
+               </div>
+             )}
+           </div>
+         </div>
        )}
-          </section>
+     </section>
        
 
         {/* ==================== OTHER PUBLIC PAGES ==================== */}
