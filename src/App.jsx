@@ -5920,6 +5920,26 @@ const paymentSummary = useMemo(() => {
                   </div>
 
                   <form onSubmit={handleProfileUpdate} className="space-y-4">
+                    <div className="flex flex-wrap gap-2">
+  {[
+    { id: 'personal', label: '1. Personal & Passport' },
+    { id: 'refusal', label: '2. Refusal History' },
+    { id: 'english', label: '3. English Test & Notes' },
+  ].map((tab) => (
+    <button
+      key={tab.id}
+      type="button"
+      onClick={() => setOpenProfileSection(tab.id)}
+      className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+        openProfileSection === tab.id
+          ? 'bg-slate-900 text-white border-slate-900'
+          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+      }`}
+    >
+      {tab.label}
+    </button>
+  ))}
+</div>
                     <div className="grid md:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
