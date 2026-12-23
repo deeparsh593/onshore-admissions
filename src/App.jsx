@@ -5758,7 +5758,104 @@ const paymentSummary = useMemo(() => {
     </button>
   </div>
 </div>
+{(() => {
+  const coreFields = [
+    profileForm.fullNamePassport,
+    profileForm.passportNumber,
+    profileForm.passportExpiry,
+    profileForm.englishExamType,
+    profileForm.overallScore,
+  ];
+  const filledCount = coreFields.filter((v) => v && String(v).trim() !== '').length;
+  const profilePct = Math.round((filledCount / coreFields.length) * 100);
 
+  const pendingApp = studentApplications.find(
+    (a) => a.payment_status === 'Pending Payment' || a.status === 'Pending Payment'
+  );
+  const draftApp = studentApplications.find(
+    (a) => a.status === 'Draft - Pending Student Review'
+  );
+
+  let badge = 'Active File';
+  let title = 'Application in Progress';
+  let desc = 'Your counselor is reviewing your submitted details and documents.';
+  let ctaLabel = 'View Applications';
+  let targetId = 'my-applications-section';
+
+  if (!profileUpdated || profilePct < 100) {
+    badge = 'Step 1 • Profile';
+    title = 'Complete Your Profile to Unlock Submission';
+    desc = `Profile is ${profilePct}% complete. Fill missing passport or test details and click Update.`;
+    ctaLabel = 'Complete Profile';
+    targetId = 'student-profile-section';
+  } else if (pendingApp) {
+    const amt = Number(pendingApp.payment_amount ?? pendingApp.profile?.payment_amount) || 0;
+    const cur =
+      pendingApp.payment_currency ||
+      getCurrencyForCountry(pendingApp.target_country || pendingApp.current_country);
+    badge = 'Step 2 • Payment';
+    title = `Upload Payment Receipt for ${pendingApp.target_university || pendingApp.id}`;
+    desc =
+      amt > 0
+        ? `Pending verification: ${amt} ${cur}. Upload your receipt inside the application card.`
+        : 'Pending payment verification. Upload your receipt inside the application card.';
+    ctaLabel = 'Upload Receipt';
+    targetId = 'my-applications-section';
+  } else if (draftApp) {
+    badge = 'Step 2 • Review';
+    title = `Review & Confirm ${draftApp.id}`;
+    desc = 'Your file is ready for review before final submission.';
+    ctaLabel = 'Open Applications';
+    targetId = 'my-applications-section';
+  } else if (studentApplications.length === 0) {
+    badge = 'Step 2 • Apply';
+    title = 'Start Your First Transfer or Admission Application';
+    desc = 'Select your country, institution, course, and upload required documents.';
+    ctaLabel = 'Go to Form';
+    targetId = 'my-applications-section';
+  }
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="lg:col-span-2 rounded-2xl border border-blue-200/90 bg-gradient-to-r from-blue-50 via-white to-indigo-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+        <div className="space-y-1">
+          <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100/80 px-2.5 py-0.5 rounded-full">
+            {badge}
+          </span>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900">{title}</h3>
+          <p className="text-xs sm:text-sm text-slate-600">{desc}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const el = document.getElementById(targetId);
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+          }}
+          className="shrink-0 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold transition"
+        >
+          {ctaLabel}
+        </button>
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col justify-center shadow-xs">
+        <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-2">
+          <span>Profile Completion</span>
+          <span className="text-blue-700">{profilePct}%</span>
+        </div>
+        <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-blue-600 transition-all duration-300"
+            style={{ width: `${profilePct}%` }}
+          />
+        </div>
+        <p className="text-[11px] text-slate-500 mt-2">
+          {filledCount} of {coreFields.length} core fields filled
+          {profileUpdated ? ' • Saved' : ' • Needs Update'}
+        </p>
+      </div>
+    </div>
+  );
+})()}
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
   <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition flex items-center justify-between">
     <div>
