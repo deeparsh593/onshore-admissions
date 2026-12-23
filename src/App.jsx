@@ -6253,7 +6253,7 @@ const paymentSummary = useMemo(() => {
                       />
                     </div>
 )}
-                    </div>
+                    
                     <button
                       type="submit"
                       disabled={updatingProfile}
