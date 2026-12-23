@@ -6878,9 +6878,10 @@ supabase
                </div>
              )}
            </div>
-         </div>
+        </div>
        )}
      </section>
+   )}
        
 
         {/* ==================== OTHER PUBLIC PAGES ==================== */}
