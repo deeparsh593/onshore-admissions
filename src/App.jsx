@@ -6103,156 +6103,157 @@ const paymentSummary = useMemo(() => {
                       )}
                     </div>
 )}
-                    {openProfileSection === 'english' && (
-                    <div className="grid md:grid-cols-3 gap-4">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          English Exam Type
-                        </label>
-                        <select
-                          value={profileForm.englishExamType}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              englishExamType: e.target.value,
-                            })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                        >
-                          <option value="IELTS">IELTS</option>
-                          <option value="PTE">PTE</option>
-                          <option value="Duolingo">Duolingo</option>
-                          <option value="TOEFL">TOEFL</option>
-                          <option value="Other">Other Test</option>
-                        </select>
-                      </div>
+                   {openProfileSection === 'english' && (
+                      <div className="space-y-4">
+                        <div className="grid md:grid-cols-3 gap-4">
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              English Exam Type
+                            </label>
+                            <select
+                              value={profileForm.englishExamType}
+                              onChange={(e) =>
+                                setProfileForm({
+                                  ...profileForm,
+                                  englishExamType: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                            >
+                              <option value="IELTS">IELTS</option>
+                              <option value="PTE">PTE</option>
+                              <option value="Duolingo">Duolingo</option>
+                              <option value="TOEFL">TOEFL</option>
+                              <option value="Other">Other Test</option>
+                            </select>
+                          </div>
 
-                      {profileForm.englishExamType === 'Other' && (
+                          {profileForm.englishExamType === 'Other' && (
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                Other Test Name
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="Enter test name"
+                                value={profileForm.otherTestName}
+                                onChange={(e) =>
+                                  setProfileForm({
+                                    ...profileForm,
+                                    otherTestName: e.target.value,
+                                  })
+                                }
+                                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                              />
+                            </div>
+                          )}
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              Test Exam Date
+                            </label>
+                            <input
+                              type="date"
+                              value={profileForm.englishExamDate}
+                              onChange={(e) =>
+                                setProfileForm({
+                                  ...profileForm,
+                                  englishExamDate: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              Overall Score
+                            </label>
+                            <input
+                              type="text"
+                              value={profileForm.overallScore}
+                              onChange={(e) =>
+                                setProfileForm({ ...profileForm, overallScore: e.target.value })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              Reading Score
+                            </label>
+                            <input
+                              type="text"
+                              value={profileForm.readingScore}
+                              onChange={(e) =>
+                                setProfileForm({ ...profileForm, readingScore: e.target.value })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              Listening Score
+                            </label>
+                            <input
+                              type="text"
+                              value={profileForm.listeningScore}
+                              onChange={(e) =>
+                                setProfileForm({
+                                  ...profileForm,
+                                  listeningScore: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              Writing Score
+                            </label>
+                            <input
+                              type="text"
+                              value={profileForm.writingScore}
+                              onChange={(e) =>
+                                setProfileForm({ ...profileForm, writingScore: e.target.value })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              Speaking Score
+                            </label>
+                            <input
+                              type="text"
+                              value={profileForm.speakingScore}
+                              onChange={(e) =>
+                                setProfileForm({ ...profileForm, speakingScore: e.target.value })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                            />
+                          </div>
+                        </div>
+
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Other Test Name
+                            Any other detail you want to share
                           </label>
-                          <input
-                            type="text"
-                            placeholder="Enter test name"
-                            value={profileForm.otherTestName}
+                          <textarea
+                            rows={3}
+                            value={profileForm.otherDetails}
                             onChange={(e) =>
-                              setProfileForm({
-                                ...profileForm,
-                                otherTestName: e.target.value,
-                              })
+                              setProfileForm({ ...profileForm, otherDetails: e.target.value })
                             }
                             className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                           />
                         </div>
-                      )}
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Test Exam Date
-                        </label>
-                        <input
-                          type="date"
-                          value={profileForm.englishExamDate}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              englishExamDate: e.target.value,
-                            })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                        />
                       </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Overall Score
-                        </label>
-                        <input
-                          type="text"
-                          value={profileForm.overallScore}
-                          onChange={(e) =>
-                            setProfileForm({ ...profileForm, overallScore: e.target.value })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Reading Score
-                        </label>
-                        <input
-                          type="text"
-                          value={profileForm.readingScore}
-                          onChange={(e) =>
-                            setProfileForm({ ...profileForm, readingScore: e.target.value })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Listening Score
-                        </label>
-                        <input
-                          type="text"
-                          value={profileForm.listeningScore}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              listeningScore: e.target.value,
-                            })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Writing Score
-                        </label>
-                        <input
-                          type="text"
-                          value={profileForm.writingScore}
-                          onChange={(e) =>
-                            setProfileForm({ ...profileForm, writingScore: e.target.value })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Speaking Score
-                        </label>
-                        <input
-                          type="text"
-                          value={profileForm.speakingScore}
-                          onChange={(e) =>
-                            setProfileForm({ ...profileForm, speakingScore: e.target.value })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-  <div className="space-y-4">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Any other detail you want to share
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={profileForm.otherDetails}
-                        onChange={(e) =>
-                          setProfileForm({ ...profileForm, otherDetails: e.target.value })
-                        }
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                      />
-                    </div>
-)}
+                    )}
                     
                     <button
                       type="submit"
