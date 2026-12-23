@@ -6545,7 +6545,7 @@ const paymentSummary = useMemo(() => {
                     </form>
                   </div>
 
-                  <div className="lg:col-span-7 space-y-4">
+                 <div id="my-applications-section" className="lg:col-span-7 space-y-4">
                     <div className="flex items-center justify-between">
                       <h2 className="text-lg font-bold text-slate-900">
                         My Applications ({studentApplications.length})
