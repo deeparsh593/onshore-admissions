@@ -3766,22 +3766,26 @@ const paymentSummary = useMemo(() => {
     </div>
   );
 })()}
-                                  {app.profile?.payment_receipt?.fileName && (
-  <div className="w-full mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
-    <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">
-      Receipt: {app.profile.payment_receipt.fileName}
-    </span>
-    {app.profile.payment_receipt.url && (
+                                 {app.profile?.payment_receipt?.fileName && (
+  <div className="w-full mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-[11px]">
+    <div className="inline-flex items-center gap-2 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1">
+      <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+      <span className="text-slate-700 font-medium truncate max-w-[160px]">
+        {app.profile.payment_receipt.fileName}
+      </span>
+    </div>
+    {app.profile?.payment_receipt?.url && (
       <a
         href={app.profile.payment_receipt.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="px-2 py-0.5 rounded-md bg-slate-900 text-white font-semibold hover:bg-slate-800"
+        className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 transition text-[10px]"
       >
         View Receipt
       </a>
     )}
   </div>
+)}
 )}
                                   {(app.status === 'Conditional Offer Issued' ||
                                     app.status === 'Unconditional Offer Letter Ready') && (
