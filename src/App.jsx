@@ -381,6 +381,41 @@ useEffect(() => {
     if (found) setSelectedBlog(found);
   }
 }, [blogs]);
+  useEffect(() => {
+  const defaultTitle = 'Onshore Admissions | College Transfers & Study Extensions';
+  const defaultDesc =
+    'Guidance for college transfers, university changes, and study extensions.';
+
+  let metaDesc = document.querySelector('meta[name="description"]');
+  if (!metaDesc) {
+    metaDesc = document.createElement('meta');
+    metaDesc.setAttribute('name', 'description');
+    document.head.appendChild(metaDesc);
+  }
+
+  if (activePage === 'blogs' && selectedBlog) {
+    document.title = `${selectedBlog.title} | Onshore Admissions`;
+    metaDesc.setAttribute(
+      'content',
+      (selectedBlog.excerpt || selectedBlog.content || defaultDesc).slice(0, 155)
+    );
+  } else if (activePage === 'blogs') {
+    document.title = 'Blogs | Onshore Admissions';
+    metaDesc.setAttribute('content', 'Latest guides and articles on onshore transfers.');
+  } else if (activePage === 'faqs') {
+    document.title = 'FAQs | Onshore Admissions';
+    metaDesc.setAttribute('content', 'Frequently asked questions about onshore admissions.');
+  } else if (activePage === 'universities') {
+    document.title = 'Universities | Onshore Admissions';
+    metaDesc.setAttribute('content', 'Explore partner colleges and universities.');
+  } else if (activePage === 'contact') {
+    document.title = 'Contact | Onshore Admissions';
+    metaDesc.setAttribute('content', 'Get in touch with our admissions team.');
+  } else {
+    document.title = defaultTitle;
+    metaDesc.setAttribute('content', defaultDesc);
+  }
+}, [activePage, selectedBlog]);
   const [countryFilter, setCountryFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
