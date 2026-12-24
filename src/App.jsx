@@ -414,15 +414,19 @@ useEffect(() => {
   } else {
     document.title = defaultTitle;
     metaDesc.setAttribute('content', defaultDesc);
-    let canonical = document.querySelector('link[rel="canonical"]');
+   }
+
+  let canonical = document.querySelector('link[rel="canonical"]');
   if (!canonical) {
     canonical = document.createElement('link');
     canonical.setAttribute('rel', 'canonical');
     document.head.appendChild(canonical);
   }
   const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
-  canonical.setAttribute('href', `https://www.onshoreadmissions.com${cleanPath === '/' ? '' : cleanPath}`);
-  }
+  canonical.setAttribute(
+    'href',
+    `https://www.onshoreadmissions.com${cleanPath === '/' ? '' : cleanPath}`
+  );
 }, [activePage, selectedBlog]);
   const [countryFilter, setCountryFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
