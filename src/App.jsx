@@ -318,12 +318,12 @@ export default function App() {
 
   const navigate = (page) => {
     setPortalMode('public');
-    try {
-      const currentPath = (window.location.pathname || '').replace(/\/+$/, '');
-      if (currentPath !== '' && currentPath !== '/') {
-        window.history.pushState({}, '', '/');
-      }
-    } catch (_) {}
+   try {
+  const targetPath = page === 'home' ? '/' : `/${page}`;
+  if (window.location.pathname !== targetPath) {
+    window.history.pushState({}, '', targetPath);
+  }
+} catch (_) {}
     setActivePage(page);
     setSelectedBlog(null);
     setMobileMenuOpen(false);
