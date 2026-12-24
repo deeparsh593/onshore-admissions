@@ -3274,12 +3274,10 @@ const paymentSummary = useMemo(() => {
 
             <nav className="hidden md:flex items-center gap-1">
               {[
-                { id: 'home', label: 'Home' },
-                { id: 'universities', label: 'Universities & Colleges' },
-                { id: 'providers', label: 'Partners' },
-                { id: 'blogs', label: 'Guides' },
-                { id: 'careers', label: 'Careers' },
-                { id: 'contact', label: 'Contact' },
+               { id: 'home', label: 'Home' },
+  { id: 'universities', label: 'Universities & Colleges' },
+  { id: 'faqs', label: 'FAQs' },
+  { id: 'contact', label: 'Contact' },
               ].map((item) => (
                 <button
                   key={item.id}
