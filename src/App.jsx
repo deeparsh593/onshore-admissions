@@ -7048,16 +7048,92 @@ supabase
         )}
       </main>
 
-      <footer className="bg-slate-950 text-slate-400 py-10 px-4 border-t border-slate-900">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <p className="text-slate-300 font-semibold">
-            © 2026 Onshore Admissions. All rights reserved.
-          </p>
-          <p className="flex items-center gap-2">
-            <BookOpen className="w-3.5 h-3.5 text-blue-400" /> Onshore Admissions Platform
-          </p>
-        </div>
-      </footer>
+     <footer className="bg-slate-950 text-slate-400 py-10 px-4 border-t border-slate-900">
+     <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-xs">
+       {/* Left: Copyright */}
+       <p className="text-slate-300 font-semibold">
+         © 2026 Onshore Admissions. All rights reserved.
+       </p>
+
+       {/* Middle: Page Links */}
+       <div className="flex flex-wrap items-center justify-center gap-5 font-semibold">
+         <button
+           type="button"
+           onClick={() => navigate('providers')}
+           className="hover:text-white transition"
+         >
+           Partners
+         </button>
+         <button
+           type="button"
+           onClick={() => navigate('blogs')}
+           className="hover:text-white transition"
+         >
+           Blogs
+         </button>
+         <button
+           type="button"
+           onClick={() => navigate('careers')}
+           className="hover:text-white transition"
+         >
+           Careers
+         </button>
+         <button
+           type="button"
+           onClick={() => navigate('faqs')}
+           className="hover:text-white transition"
+         >
+           FAQs
+         </button>
+       </div>
+
+       {/* Right: Social Media Buttons */}
+       <div className="flex flex-wrap items-center justify-center gap-3">
+         <a
+           href="https://instagram.com/"
+           target="_blank"
+           rel="noopener noreferrer"
+           className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-pink-600 text-slate-200 hover:text-white font-semibold border border-slate-800 transition"
+         >
+           Instagram
+         </a>
+         <a
+           href="https://facebook.com/"
+           target="_blank"
+           rel="noopener noreferrer"
+           className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-blue-600 text-slate-200 hover:text-white font-semibold border border-slate-800 transition"
+         >
+           Facebook
+         </a>
+         <a
+           href="https://youtube.com/"
+           target="_blank"
+           rel="noopener noreferrer"
+           className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-red-600 text-slate-200 hover:text-white font-semibold border border-slate-800 transition"
+         >
+           YouTube
+         </a>
+         <a
+           href="https://linkedin.com/"
+           target="_blank"
+           rel="noopener noreferrer"
+           className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-sky-600 text-slate-200 hover:text-white font-semibold border border-slate-800 transition"
+         >
+           LinkedIn
+         </a>
+         <a
+           href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+             WHATSAPP_DEFAULT_TEXT
+           )}`}
+           target="_blank"
+           rel="noopener noreferrer"
+           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition"
+         >
+           WhatsApp
+         </a>
+       </div>
+     </div>
+   </footer>
 {/* Concept 1: Mobile Sticky Bottom Navigation (Sirf Mobile Par) */}
 {currentUser && (
   <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-4 py-2 flex items-center justify-around shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
