@@ -3317,12 +3317,9 @@ const paymentSummary = useMemo(() => {
           {mobileMenuOpen && (
             <div className="md:hidden bg-white border-b border-slate-200 px-4 py-3 space-y-1.5">
               {[
-                { id: 'home', label: 'Home' },
-                { id: 'universities', label: 'Universities & Colleges' },
-                { id: 'providers', label: 'Partners' },
-                { id: 'blogs', label: 'Guides' },
-                { id: 'careers', label: 'Careers' },
-                { id: 'contact', label: 'Contact' },
+               { id: 'home', label: 'Home' },
+  { id: 'universities', label: 'Universities & Colleges' },
+  { id: 'contact', label: 'Contact' },
               ].map((item) => (
                 <button
                   key={item.id}
