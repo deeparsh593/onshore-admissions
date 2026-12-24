@@ -273,7 +273,12 @@ function parseFeeAmount(rawFee) {
   const match = str.match(/(\d+(?:\.\d+)?)/);
   return match ? parseFloat(match[1]) : 0;
 }
-
+const createSlug = (text = '') =>
+  text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 export default function App() {
   const [portalMode, setPortalMode] = useState(() => detectPortalModeFromUrl());
   const [activePage, setActivePage] = useState('home');
@@ -347,7 +352,25 @@ export default function App() {
   useEffect(() => {
     safeWriteJson('onshore_blogs_v1', blogs);
   }, [blogs]);
-
+useEffect(() => {
+  const path = window.location.pathname;
+  if (path === '/blogs') {
+    setActivePage('blogs');
+  } else if (path === '/faqs') {
+    setActivePage('faqs');
+  } else if (path === '/universities') {
+    setActivePage('universities');
+  } else if (path === '/contact') {
+    setActivePage('contact');
+  } else if (path.startsWith('/blogs/')) {
+    const slug = path.replace('/blogs/', '').replace(/\/$/, '');
+    setActivePage('blogs');
+    const found = (blogs || []).find(
+      (b) => (b.slug || createSlug(b.title)) === slug
+    );
+    if (found) setSelectedBlog(found);
+  }
+}, [blogs]);
   const [countryFilter, setCountryFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -6986,10 +7009,13 @@ supabase
               <div className="bg-white rounded-3xl p-8 border border-slate-200 space-y-4">
                 <button
                   type="button"
-                  onClick={() => setSelectedBlog(null)}
+                 onClick={() => {
+  setSelectedBlog(null);
+  window.history.pushState({}, '', '/blogs');
+}}
                   className="text-sm font-semibold text-blue-700 hover:underline"
                 >
-                  ← Back to All Guides
+                  ← Back to All Blogs
                 </button>
                 <h1 className="text-3xl font-bold text-slate-900">{selectedBlog.title}</h1>
                 <p className="text-xs text-slate-400">
@@ -7015,10 +7041,13 @@ supabase
                     </div>
                     <button
                       type="button"
-                      onClick={() => setSelectedBlog(blog)}
+                      onClick={() => {
+  setSelectedBlog(blog);
+  window.history.pushState({}, '', `/blogs/${blog.slug || createSlug(blog.title)}`);
+}}
                       className="mt-5 text-sm font-semibold text-blue-700 hover:underline flex items-center gap-1"
                     >
-                      Read Full Guide <ArrowRight className="w-4 h-4" />
+                      Read Full Blog <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
                 ))}
