@@ -6880,6 +6880,51 @@ supabase
        
 
         {/* ==================== OTHER PUBLIC PAGES ==================== */}
+        {portalMode === 'public' && activePage === 'faqs' && (
+       <section className="max-w-4xl mx-auto px-4 py-12 space-y-6">
+         <div className="bg-white rounded-3xl p-8 border border-slate-200 space-y-2">
+           <span className="inline-block text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full">
+             Help Center
+           </span>
+           <h1 className="text-3xl font-bold text-slate-900">
+             Frequently Asked Questions (FAQs)
+           </h1>
+           <p className="text-sm text-slate-600">
+             Common questions about onshore college/university transfers, study permit extensions,
+             country changes, fees, and offer letters.
+           </p>
+         </div>
+
+         <div className="space-y-4">
+           {[
+             {
+               q: 'Can I transfer colleges or universities onshore without losing my study status?',
+               a: 'Yes, in most cases you can apply for an onshore transfer while keeping your enrollment active and following your country’s DLI/SEVIS/CoE rules.',
+             },
+             {
+               q: 'Can I apply from India or switch to a new country?',
+               a: 'Yes. Select India as your current country or choose "I want to change my Country" in the student portal to view eligible partner institutions.',
+             },
+             {
+               q: 'Which documents are required to submit an application?',
+               a: 'Passport copy, transcripts/certificates, current study permit or visa documents (for onshore transfers), and English test scores if available.',
+             },
+             {
+               q: 'How do I track my offer letter and application status?',
+               a: 'Sign in to the Student Portal and open My Applications to check live status updates, counselor messages, and offer letter downloads.',
+             },
+           ].map((item) => (
+             <div
+               key={item.q}
+               className="bg-white rounded-2xl p-6 border border-slate-200 space-y-2"
+             >
+               <h2 className="text-base font-bold text-slate-900">{item.q}</h2>
+               <p className="text-sm text-slate-600 leading-relaxed">{item.a}</p>
+             </div>
+           ))}
+         </div>
+       </section>
+     )}
         {portalMode === 'public' && activePage === 'providers' && (
           <section className="max-w-4xl mx-auto px-4 py-12">
             <div className="bg-white rounded-3xl p-8 border border-slate-200 space-y-6">
