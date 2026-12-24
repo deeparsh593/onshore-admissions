@@ -281,7 +281,17 @@ const createSlug = (text = '') =>
     .replace(/(^-|-$)/g, '');
 export default function App() {
   const [portalMode, setPortalMode] = useState(() => detectPortalModeFromUrl());
-  const [activePage, setActivePage] = useState('home');
+  const [activePage, setActivePage] = useState(() => {
+    if (typeof window === 'undefined') return 'home';
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (path === '/blogs' || path.startsWith('/blogs/')) return 'blogs';
+    if (path === '/faqs') return 'faqs';
+    if (path === '/universities') return 'universities';
+    if (path === '/contact') return 'contact';
+    if (path === '/providers') return 'providers';
+    if (path === '/careers') return 'careers';
+    return 'home';
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [toast, setToast] = useState(null);
