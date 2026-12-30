@@ -88,7 +88,8 @@ const INITIAL_BLOGS = [
     excerpt: 'Understanding intakes, deposits, and required documents for onshore course changes.',
     content:
       'Check upcoming intakes, academic prerequisites, English/MOI requirements, and deposit timelines early so your application moves smoothly.',
-{
+},
+  {
     id: 'onshore-vs-offshore-admissions-guide',
     title: 'Already Abroad? Thinking of Changing Colleges or Extending Your Course? Read This Onshore vs. Offshore Guide',
     category: 'Onshore Admissions',
