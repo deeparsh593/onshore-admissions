@@ -355,7 +355,7 @@ export default function App() {
       ? INITIAL_UNIVERSITIES
       : safeReadJson('onshore_universities_v1', [])
   );
-  const [blogs, setBlogs] = useState(() => safeReadJson('onshore_blogs_v1', INITIAL_BLOGS));
+  const [blogs, setBlogs] = useState(() => safeReadJson('onshore_blogs_v2', INITIAL_BLOGS));
   const [selectedBlog, setSelectedBlog] = useState(null);
 
   useEffect(() => {
@@ -369,7 +369,7 @@ export default function App() {
   }, [universities]);
 
   useEffect(() => {
-    safeWriteJson('onshore_blogs_v1', blogs);
+    safeWriteJson('onshore_blogs_v2', blogs);
   }, [blogs]);
 useEffect(() => {
   const path = window.location.pathname;
