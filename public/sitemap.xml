@@ -24,5 +24,11 @@
     <loc>https://www.onshoreadmissions.com/contact</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+  </url
+    <url>
+    <loc>https://www.onshoreadmissions.com/blogs/already-abroad-thinking-of-changing-colleges-or-extending-your-course-read-this-onshore-vs-offshore-guide</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>
