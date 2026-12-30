@@ -7226,8 +7226,7 @@ supabase
     rel="noopener noreferrer"
     aria-label="Instagram"
     title="Instagram"
-    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-200 transition hover:border-pink-500 hover:bg-pink-600 hover:text-white"
-  >
+<div className="flex flex-wrap items-center justify-center gap-2 pr-28 sm:pr-32">  >
     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
       <rect x="3" y="3" width="18" height="18" rx="5" />
       <circle cx="12" cy="12" r="4" />
