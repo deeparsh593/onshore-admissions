@@ -7221,7 +7221,7 @@ supabase
        {/* Right: Social Media Buttons */}
       <div className="flex flex-wrap items-center justify-center gap-2 pr-28 sm:pr-32">
 <a
-  href="https://instagram.com/"
+  href="https://www.instagram.com/onshoreadmissions?fqnt=MWhrb2tpbWdlOXZrNg%3D%3D&utm_source=qr"
   target="_blank"
   rel="noopener noreferrer"
   aria-label="Instagram"
@@ -7236,7 +7236,7 @@ supabase
 </a>
 
   <a
-    href="https://facebook.com/"
+    href="https://www.facebook.com/share/1R3psvt6kN/?mibextid=wwXIfr"
     target="_blank"
     rel="noopener noreferrer"
     aria-label="Facebook"
@@ -7249,7 +7249,7 @@ supabase
   </a>
 
   <a
-    href="https://www.linkedin.com/"
+    href="https://www.linkedin.com/in/onshore-admissions-155531458?utm_source=share_via&utm_content=profile&utm_medium=member_ios"
     target="_blank"
     rel="noopener noreferrer"
     aria-label="LinkedIn"
