@@ -7219,7 +7219,7 @@ supabase
        </div>
 
        {/* Right: Social Media Buttons */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2 pr-28 sm:pr-32">
 <a
   href="https://instagram.com/"
   target="_blank"
