@@ -88,34 +88,15 @@ const INITIAL_BLOGS = [
     excerpt: 'Understanding intakes, deposits, and required documents for onshore course changes.',
     content:
       'Check upcoming intakes, academic prerequisites, English/MOI requirements, and deposit timelines early so your application moves smoothly.',
-  },
-  {
+{
     id: 'onshore-vs-offshore-admissions-guide',
     title: 'Already Abroad? Thinking of Changing Colleges or Extending Your Course? Read This Onshore vs. Offshore Guide',
     category: 'Onshore Admissions',
     date: 'Dec 2026',
     readTime: '5 min read',
     excerpt: 'Already studying in Canada, Australia, or the USA? Learn the real difference between Onshore and Offshore admissions, common mistakes to avoid, and how to handle college transfers or course extensions.',
-    content: `If you are studying in Canada, Australia, or the USA—or planning to move there soon—you have probably heard the terms “Onshore” and “Offshore” admissions. Yet many international students don’t fully understand the difference between the two. That confusion can lead to wasted tuition fees, delayed timelines, or even unnecessary risks to your visa status.
-
-1. What Is an Offshore Admission?
-An Offshore Admission is when you apply to a college or university abroad while still living in your home country (for example, applying from India). It is for first-time international students applying for a new study visa. Offshore applications usually face stricter documentation checks, stronger SOP requirements, and longer visa processing times.
-
-2. What Is an Onshore Admission?
-An Onshore Admission is when you are already physically inside the destination country (Canada, Australia, or the USA) and apply to a new college, university, or program from there. It is ideal for students who want to change their college/course (transfer), extend their study permit, or switch from another eligible visa. Biggest advantage: you are already on the ground, can visit campuses, and often complete your admission and transfer more smoothly.
-
-At a Glance:
-• Offshore Admission: Home Country | First-time Study Visa | Moderate to Slow | Higher visa refusal scrutiny
-• Onshore Admission: Destination Country | College Transfer / Extension | Often Faster & More Flexible | Eligibility mistakes (e.g., work permit impact)
-
-3 Common Mistakes Students Make:
-1. Switching Colleges Without Checking Rules: Always check how a switch affects post-graduation work permit eligibility or future PR pathways.
-2. Waiting Until the Last Minute: Start planning your study permit extension or new course at least 3–4 months in advance.
-3. Using One-Size-Fits-All Advice: Work with a counselor who understands onshore transfers and current institutional guidelines.
-
-Which Option Is Right for You?
-If you are still in your home country applying for the first time, go Offshore. If you are already in Canada, Australia, or the USA and want to switch colleges or extend your studies, Onshore Admission is the pathway built for you.`
-  },
+    content: 'If you are studying in Canada, Australia, or the USA—or planning to move there soon—you have probably heard the terms Onshore and Offshore admissions. Offshore admission is for first-time students applying from their home country, while Onshore admission is for students already in Canada, Australia, or the USA who want to transfer colleges, switch courses, or extend their study permit. Always check PGWP/work permit rules, plan extensions 3-4 months early, and take guidance before switching.'
+  }, 
 ];
 
 const DESTINATION_SLIDES = [
