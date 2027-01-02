@@ -14,14 +14,16 @@ import * as universitiesDataModule from './universitiesData';
 
 const WEB3FORMS_ACCESS_KEY = '37257863-3b36-4456-a110-a04fe32b8272';
 
-const COUNTRIES = ['All', 'Canada', 'Australia', 'USA', 'UK'];
 const rawUniversities =
   universitiesDataModule.universities ||
   universitiesDataModule.UNIVERSITIES ||
   universitiesDataModule.default ||
   [];
+
+const COUNTRIES = ['All', 'Canada', 'Australia', 'USA', 'UK'];
+
 function normalizeCountry(value = '') {
-  const v = value.toLowerCase().trim();
+  const v = String(value).toLowerCase().trim();
   if (v.includes('united states') || v === 'usa' || v === 'us') return 'USA';
   if (v.includes('united kingdom') || v === 'uk' || v === 'britain') return 'UK';
   if (v.includes('canada')) return 'Canada';
@@ -146,7 +148,6 @@ export default function UniversitiesPage({ onNavigate }) {
 
   return (
     <div className="bg-slate-50 text-slate-900 min-h-screen">
-      {/* Header Banner */}
       <section className="bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 text-white py-14 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-xs font-semibold uppercase tracking-wide mb-4">
@@ -180,7 +181,6 @@ export default function UniversitiesPage({ onNavigate }) {
         </div>
       </section>
 
-      {/* Filter Bar */}
       <section className="sticky top-16 z-20 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
           <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
@@ -235,7 +235,6 @@ export default function UniversitiesPage({ onNavigate }) {
         </div>
       </section>
 
-      {/* Cards Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {filtered.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
@@ -335,7 +334,6 @@ export default function UniversitiesPage({ onNavigate }) {
         )}
       </section>
 
-      {/* Inquiry Modal */}
       {activeInstitution && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-200">
