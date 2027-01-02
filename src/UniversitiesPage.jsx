@@ -29,34 +29,106 @@ const BUDGET_PRESETS = [
   { label: 'Up to 15k', value: 15000 },
   { label: 'Up to 25k', value: 25000 },
   { label: 'Up to 35k', value: 35000 },
+  { label: 'Up to 50k', value: 50000 },
 ];
 
-const INTAKE_OPTIONS = ['All', 'Jan', 'May', 'Sep'];
+const MONTH_TOKENS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+function normalizeText(val = '') {
+  return String(val).toLowerCase().replace(/\s+/g, ' ').trim();
+}
 
 function normalizeCountry(value = '') {
-  const v = String(value).toLowerCase().trim();
+  const v = normalizeText(value);
   if (v.includes('united states') || v === 'usa' || v === 'us') return 'USA';
-  if (v.includes('united kingdom') || v === 'uk' || v === 'britain') return 'UK';
+  if (v.includes('united kingdom') || v === 'uk' || v === 'britain' || v === 'england') return 'UK';
   if (v.includes('canada')) return 'Canada';
   if (v.includes('australia')) return 'Australia';
   return value || 'International';
 }
 
-function normalizeLevel(rawLevel = '', rawType = '') {
-  const text = `${rawLevel} ${rawType}`.toLowerCase();
-  if (text.includes('master') || text.includes('mba') || text.includes('msc') || text.includes('mres')) {
+function getLevelBucket(rawLevel = '', rawType = '', courseName = '') {
+  const text = normalizeText(`${rawLevel} ${rawType} ${courseName}`);
+  if (
+    text.includes('phd') ||
+    text.includes('doctor') ||
+    text.includes('mres') ||
+    text.includes('research')
+  ) {
+    return 'Doctoral / Research';
+  }
+  if (
+    text.includes('master') ||
+    text.includes('msc') ||
+    text.includes('mba') ||
+    text.includes('meng') ||
+    text.includes('ma ') ||
+    text.startsWith('ma ')
+  ) {
     return "Master's";
   }
-  if (text.includes('pg') || text.includes('postgrad') || text.includes('graduate certificate')) {
+  if (
+    text.includes('pg') ||
+    text.includes('postgrad') ||
+    text.includes('post-grad') ||
+    text.includes('graduate certificate') ||
+    text.includes('graduate diploma')
+  ) {
     return 'PG Diploma';
   }
-  if (text.includes('bachelor') || text.includes('undergraduate degree') || text.includes('beng')) {
+  if (
+    text.includes('bachelor') ||
+    text.includes('undergraduate degree') ||
+    text.includes('bsc') ||
+    text.includes('beng') ||
+    text.includes('ba ') ||
+    text.includes('honours') ||
+    text.includes('hons')
+  ) {
     return "Bachelor's";
   }
-  if (text.includes('diploma') || text.includes('certificate')) {
-    return 'Diploma';
+  if (text.includes('diploma') || text.includes('certificate') || text.includes('associate')) {
+    return 'Diploma / Certificate';
   }
-  return rawLevel || rawType || 'Program';
+  return rawLevel || rawType || 'Other';
+}
+
+function extractIntakeTokens(intakeText = '') {
+  const raw = String(intakeText);
+  const found = new Set();
+
+  MONTH_TOKENS.forEach((m) => {
+    const re = new RegExp(`\\b${m}[a-z]*\\b`, 'i');
+    if (re.test(raw)) found.add(m);
+  });
+
+  ['Spring', 'Summer', 'Fall', 'Autumn', 'Winter', 'Rolling', 'Year-Round'].forEach((term) => {
+    const re = new RegExp(`\\b${term}\\b`, 'i');
+    if (re.test(raw)) found.add(term);
+  });
+
+  if (found.size === 0 && raw.trim()) {
+    raw
+      .split(/[,/|•;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .forEach((part) => found.add(part));
+  }
+
+  return Array.from(found);
 }
 
 function parseTuitionNumber(tuitionText = '') {
@@ -68,6 +140,13 @@ function parseTuitionNumber(tuitionText = '') {
 function normalizeList(list = []) {
   const items = Array.isArray(list) ? list : [];
   return items.map((item, idx) => {
+    const courseName =
+      item.courseName ||
+      item.name ||
+      item.institution ||
+      'Partner Institution';
+    const rawLevel = item.level || item.programLevel || '';
+    const rawType = item.type || item.institutionType || 'Course';
     const tuitionStr =
       item.tuitionFeePerYear ||
       item.tuition ||
@@ -76,7 +155,7 @@ function normalizeList(list = []) {
       'Varies by program';
     const intakeStr = Array.isArray(item.intakes)
       ? item.intakes.join(', ')
-      : item.intakes || item.intake || 'Jan, May, Sep';
+      : item.intakes || item.intake || 'Check with advisor';
     const eligibilityStr =
       item.eligibility ||
       item.transferSupport ||
@@ -85,28 +164,26 @@ function normalizeList(list = []) {
 
     return {
       id: item.id ?? idx + 1,
-      name:
-        item.courseName ||
-        item.name ||
-        item.institution ||
-        'Partner Institution',
+      name: courseName,
       universityName: item.universityName || '',
       country: normalizeCountry(item.country),
-      province: item.province || item.state || '',
-      city: item.location || item.city || item.province || 'Major Study Hub',
-      type: item.type || item.institutionType || 'Course',
-      level: normalizeLevel(item.level, item.type),
+      province: (item.province || item.state || '').trim(),
+      city: (item.location || item.city || item.province || 'Major Study Hub').trim(),
+      type: String(rawType).trim(),
+      rawLevel: String(rawLevel).trim(),
+      levelBucket: getLevelBucket(rawLevel, rawType, courseName),
       tuition: tuitionStr,
       tuitionNumeric: parseTuitionNumber(tuitionStr),
       applicationFee: item.applicationFee || '',
       intakes: intakeStr,
-      pgwpEligible: /pgwp|post.?study|work permit/i.test(
+      intakeTokens: extractIntakeTokens(intakeStr),
+      pgwpEligible: /pgwp|post.?study|work permit|graduate route/i.test(
         `${eligibilityStr} ${item.visaNote || ''} ${item.postStudyNote || ''}`
       ),
       transferSupport: eligibilityStr,
       programs: Array.isArray(item.programs)
         ? item.programs
-        : [item.universityName, item.level, item.applicationFee].filter(Boolean),
+        : [item.universityName, rawLevel, item.applicationFee].filter(Boolean),
       pgwpOrVisaNote:
         item.duration ||
         item.visaNote ||
@@ -121,7 +198,8 @@ export default function UniversitiesPage({ onNavigate }) {
 
   const [selectedCountry, setSelectedCountry] = useState('All');
   const [selectedRegion, setSelectedRegion] = useState('All');
-  const [selectedLevel, setSelectedLevel] = useState('All');
+  const [selectedLevelBucket, setSelectedLevelBucket] = useState('All');
+  const [selectedRawLevel, setSelectedRawLevel] = useState('All');
   const [selectedType, setSelectedType] = useState('All');
   const [selectedIntake, setSelectedIntake] = useState('All');
   const [maxBudget, setMaxBudget] = useState(Infinity);
@@ -142,36 +220,73 @@ export default function UniversitiesPage({ onNavigate }) {
     message: '',
   });
 
-  const regions = useMemo(() => {
-    const base =
-      selectedCountry === 'All'
-        ? institutions
-        : institutions.filter((i) => i.country === selectedCountry);
-    const set = new Set(
-      base.map((i) => i.province || i.city).filter(Boolean)
-    );
-    return ['All', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  // Country-scoped dynamic options
+  const scopedItems = useMemo(() => {
+    if (selectedCountry === 'All') return institutions;
+    return institutions.filter((i) => i.country === selectedCountry);
   }, [institutions, selectedCountry]);
 
-  const levels = useMemo(() => {
-    const set = new Set(institutions.map((i) => i.level).filter(Boolean));
-    return ['All', ...Array.from(set)];
-  }, [institutions]);
+  const regions = useMemo(() => {
+    const set = new Set(
+      scopedItems.map((i) => i.province || i.city).filter(Boolean)
+    );
+    return ['All', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  }, [scopedItems]);
+
+  const levelBuckets = useMemo(() => {
+    const order = [
+      "Bachelor's",
+      "Master's",
+      'PG Diploma',
+      'Diploma / Certificate',
+      'Doctoral / Research',
+      'Other',
+    ];
+    const present = new Set(scopedItems.map((i) => i.levelBucket).filter(Boolean));
+    const ordered = order.filter((k) => present.has(k));
+    const extra = Array.from(present).filter((k) => !order.includes(k));
+    return ['All', ...ordered, ...extra];
+  }, [scopedItems]);
+
+  const rawLevels = useMemo(() => {
+    const set = new Set(scopedItems.map((i) => i.rawLevel).filter(Boolean));
+    return ['All', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  }, [scopedItems]);
 
   const types = useMemo(() => {
-    const set = new Set(institutions.map((i) => i.type).filter(Boolean));
-    return ['All', ...Array.from(set)];
-  }, [institutions]);
+    const set = new Set(scopedItems.map((i) => i.type).filter(Boolean));
+    return ['All', ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+  }, [scopedItems]);
+
+  const intakeOptions = useMemo(() => {
+    const set = new Set();
+    scopedItems.forEach((item) => {
+      item.intakeTokens.forEach((tok) => set.add(tok));
+    });
+    const monthRank = new Map(MONTH_TOKENS.map((m, i) => [m, i]));
+    const sorted = Array.from(set).sort((a, b) => {
+      const ra = monthRank.has(a) ? monthRank.get(a) : 999;
+      const rb = monthRank.has(b) ? monthRank.get(b) : 999;
+      if (ra !== rb) return ra - rb;
+      return a.localeCompare(b);
+    });
+    return ['All', ...sorted];
+  }, [scopedItems]);
 
   const handleCountryChange = (country) => {
     setSelectedCountry(country);
     setSelectedRegion('All');
+    setSelectedLevelBucket('All');
+    setSelectedRawLevel('All');
+    setSelectedType('All');
+    setSelectedIntake('All');
   };
 
   const resetAllFilters = () => {
     setSelectedCountry('All');
     setSelectedRegion('All');
-    setSelectedLevel('All');
+    setSelectedLevelBucket('All');
+    setSelectedRawLevel('All');
     setSelectedType('All');
     setSelectedIntake('All');
     setMaxBudget(Infinity);
@@ -183,65 +298,131 @@ export default function UniversitiesPage({ onNavigate }) {
   const activeFilterChips = useMemo(() => {
     const chips = [];
     if (selectedCountry !== 'All') {
-      chips.push({ key: 'country', label: `Country: ${selectedCountry}`, clear: () => handleCountryChange('All') });
+      chips.push({
+        key: 'country',
+        label: `Country: ${selectedCountry}`,
+        clear: () => handleCountryChange('All'),
+      });
     }
     if (selectedRegion !== 'All') {
-      chips.push({ key: 'region', label: `Location: ${selectedRegion}`, clear: () => setSelectedRegion('All') });
+      chips.push({
+        key: 'region',
+        label: `Location: ${selectedRegion}`,
+        clear: () => setSelectedRegion('All'),
+      });
     }
-    if (selectedLevel !== 'All') {
-      chips.push({ key: 'level', label: `Level: ${selectedLevel}`, clear: () => setSelectedLevel('All') });
+    if (selectedLevelBucket !== 'All') {
+      chips.push({
+        key: 'levelBucket',
+        label: `Category: ${selectedLevelBucket}`,
+        clear: () => setSelectedLevelBucket('All'),
+      });
+    }
+    if (selectedRawLevel !== 'All') {
+      chips.push({
+        key: 'rawLevel',
+        label: `Exact Level: ${selectedRawLevel}`,
+        clear: () => setSelectedRawLevel('All'),
+      });
     }
     if (selectedType !== 'All') {
-      chips.push({ key: 'type', label: `Type: ${selectedType}`, clear: () => setSelectedType('All') });
+      chips.push({
+        key: 'type',
+        label: `Type: ${selectedType}`,
+        clear: () => setSelectedType('All'),
+      });
     }
     if (selectedIntake !== 'All') {
-      chips.push({ key: 'intake', label: `Intake: ${selectedIntake}`, clear: () => setSelectedIntake('All') });
+      chips.push({
+        key: 'intake',
+        label: `Intake: ${selectedIntake}`,
+        clear: () => setSelectedIntake('All'),
+      });
     }
     if (Number.isFinite(maxBudget)) {
-      chips.push({ key: 'budget', label: `Tuition <= ${(maxBudget / 1000).toFixed(0)}k`, clear: () => setMaxBudget(Infinity) });
+      chips.push({
+        key: 'budget',
+        label: `Tuition <= ${(maxBudget / 1000).toFixed(0)}k`,
+        clear: () => setMaxBudget(Infinity),
+      });
     }
     if (pgwpOnly) {
-      chips.push({ key: 'pgwp', label: 'PGWP / Post-Study Eligible', clear: () => setPgwpOnly(false) });
+      chips.push({
+        key: 'pgwp',
+        label: 'PGWP / Post-Study Eligible',
+        clear: () => setPgwpOnly(false),
+      });
     }
     if (query.trim()) {
-      chips.push({ key: 'q', label: `Search: "${query.trim()}"`, clear: () => setQuery('') });
+      chips.push({
+        key: 'q',
+        label: `Search: "${query.trim()}"`,
+        clear: () => setQuery(''),
+      });
     }
     return chips;
-  }, [selectedCountry, selectedRegion, selectedLevel, selectedType, selectedIntake, maxBudget, pgwpOnly, query]);
+  }, [
+    selectedCountry,
+    selectedRegion,
+    selectedLevelBucket,
+    selectedRawLevel,
+    selectedType,
+    selectedIntake,
+    maxBudget,
+    pgwpOnly,
+    query,
+  ]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeText(query);
     const list = institutions.filter((inst) => {
       if (selectedCountry !== 'All' && inst.country !== selectedCountry) return false;
-      if (selectedRegion !== 'All' && inst.province !== selectedRegion && inst.city !== selectedRegion) {
-        return false;
-      }
-      if (selectedLevel !== 'All' && inst.level !== selectedLevel) return false;
-      if (selectedType !== 'All' && inst.type !== selectedType) return false;
       if (
-        selectedIntake !== 'All' &&
-        !String(inst.intakes).toLowerCase().includes(selectedIntake.toLowerCase())
+        selectedRegion !== 'All' &&
+        inst.province !== selectedRegion &&
+        inst.city !== selectedRegion
       ) {
         return false;
       }
-      if (Number.isFinite(maxBudget) && inst.tuitionNumeric !== null && inst.tuitionNumeric > maxBudget) {
+      if (selectedLevelBucket !== 'All' && inst.levelBucket !== selectedLevelBucket) {
+        return false;
+      }
+      if (selectedRawLevel !== 'All' && inst.rawLevel !== selectedRawLevel) {
+        return false;
+      }
+      if (selectedType !== 'All' && inst.type !== selectedType) return false;
+
+      if (selectedIntake !== 'All') {
+        const hasToken = inst.intakeTokens.includes(selectedIntake);
+        const hasSubstring = normalizeText(inst.intakes).includes(
+          normalizeText(selectedIntake)
+        );
+        if (!hasToken && !hasSubstring) return false;
+      }
+
+      if (
+        Number.isFinite(maxBudget) &&
+        inst.tuitionNumeric !== null &&
+        inst.tuitionNumeric > maxBudget
+      ) {
         return false;
       }
       if (pgwpOnly && !inst.pgwpEligible) return false;
 
       if (q) {
-        const hay = [
-          inst.name,
-          inst.universityName,
-          inst.city,
-          inst.province,
-          inst.country,
-          inst.level,
-          inst.transferSupport,
-          ...inst.programs,
-        ]
-          .join(' ')
-          .toLowerCase();
+        const hay = normalizeText(
+          [
+            inst.name,
+            inst.universityName,
+            inst.city,
+            inst.province,
+            inst.country,
+            inst.rawLevel,
+            inst.levelBucket,
+            inst.transferSupport,
+            ...inst.programs,
+          ].join(' ')
+        );
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -265,7 +446,8 @@ export default function UniversitiesPage({ onNavigate }) {
     institutions,
     selectedCountry,
     selectedRegion,
-    selectedLevel,
+    selectedLevelBucket,
+    selectedRawLevel,
     selectedType,
     selectedIntake,
     maxBudget,
@@ -340,8 +522,8 @@ export default function UniversitiesPage({ onNavigate }) {
                 Universities &amp; Colleges
               </h1>
               <p className="mt-3 text-slate-300 max-w-2xl text-base sm:text-lg">
-                Filter onshore transfer-friendly courses by country, province, study level,
-                tuition budget, intake window, and post-study eligibility.
+                Filter onshore transfer-friendly courses by country, location, study level,
+                dynamic intakes, tuition budget, and post-study eligibility.
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -413,8 +595,8 @@ export default function UniversitiesPage({ onNavigate }) {
             </div>
           </div>
 
-          {/* Row 2: Faceted dropdowns + Intake + Budget + PGWP toggle */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+          {/* Row 2: Dynamic faceted filters */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 pt-1">
             <select
               value={selectedRegion}
               onChange={(e) => setSelectedRegion(e.target.value)}
@@ -422,19 +604,34 @@ export default function UniversitiesPage({ onNavigate }) {
             >
               {regions.map((r) => (
                 <option key={r} value={r}>
-                  {r === 'All' ? 'All Provinces / Cities' : r}
+                  {r === 'All' ? 'All Locations' : r}
                 </option>
               ))}
             </select>
 
             <select
-              value={selectedLevel}
-              onChange={(e) => setSelectedLevel(e.target.value)}
+              value={selectedLevelBucket}
+              onChange={(e) => {
+                setSelectedLevelBucket(e.target.value);
+                setSelectedRawLevel('All');
+              }}
               className="px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
             >
-              {levels.map((lvl) => (
+              {levelBuckets.map((lvl) => (
                 <option key={lvl} value={lvl}>
-                  {lvl === 'All' ? 'All Study Levels' : lvl}
+                  {lvl === 'All' ? 'All Levels' : lvl}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedRawLevel}
+              onChange={(e) => setSelectedRawLevel(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
+            >
+              {rawLevels.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl === 'All' ? 'Exact Degree' : lvl}
                 </option>
               ))}
             </select>
@@ -459,7 +656,7 @@ export default function UniversitiesPage({ onNavigate }) {
               onChange={(e) => setSelectedIntake(e.target.value)}
               className="px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
             >
-              {INTAKE_OPTIONS.map((intake) => (
+              {intakeOptions.map((intake) => (
                 <option key={intake} value={intake}>
                   {intake === 'All' ? 'Any Intake' : `${intake} Intake`}
                 </option>
@@ -469,7 +666,9 @@ export default function UniversitiesPage({ onNavigate }) {
             <select
               value={String(maxBudget)}
               onChange={(e) =>
-                setMaxBudget(e.target.value === 'Infinity' ? Infinity : Number(e.target.value))
+                setMaxBudget(
+                  e.target.value === 'Infinity' ? Infinity : Number(e.target.value)
+                )
               }
               className="px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"
             >
@@ -526,7 +725,7 @@ export default function UniversitiesPage({ onNavigate }) {
             <GraduationCap className="w-10 h-10 text-slate-400 mx-auto mb-3" />
             <h2 className="text-lg font-bold">No matching institutions found</h2>
             <p className="text-sm text-slate-500 mt-1">
-              Try loosening budget, intake, or location filters.
+              Try loosening budget, intake, degree level, or location filters.
             </p>
             <button
               type="button"
@@ -560,7 +759,7 @@ export default function UniversitiesPage({ onNavigate }) {
                       )}
                     </div>
                     <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 shrink-0">
-                      {inst.level}
+                      {inst.rawLevel || inst.levelBucket}
                     </span>
                   </div>
 
