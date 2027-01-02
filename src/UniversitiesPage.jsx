@@ -15,8 +15,8 @@ import * as universitiesDataModule from './universitiesData';
 const WEB3FORMS_ACCESS_KEY = '37257863-3b36-4456-a110-a04fe32b8272';
 
 const rawUniversities =
+  universitiesDataModule.UNIVERSITIES_DATA ||
   universitiesDataModule.universities ||
-  universitiesDataModule.UNIVERSITIES ||
   universitiesDataModule.default ||
   [];
 
@@ -35,23 +35,37 @@ function normalizeList(list = []) {
   const items = Array.isArray(list) ? list : [];
   return items.map((item, idx) => ({
     id: item.id ?? idx + 1,
-    name: item.name || item.institution || 'Partner Institution',
+    name:
+      item.courseName ||
+      item.name ||
+      item.institution ||
+      'Partner Institution',
+    universityName: item.universityName || '',
     country: normalizeCountry(item.country),
-    city: item.city || item.location || 'Major Study Hub',
-    type: item.type || item.institutionType || 'University / College',
-    tuition: item.tuition || item.annualFee || item.fees || 'Varies by program',
+    city: item.location || item.city || item.province || 'Major Study Hub',
+    type: item.type || item.level || item.institutionType || 'University / College',
+    tuition:
+      item.tuitionFeePerYear ||
+      item.tuition ||
+      item.annualFee ||
+      item.fees ||
+      'Varies by program',
     intakes: Array.isArray(item.intakes)
       ? item.intakes.join(', ')
-      : item.intakes || 'Jan, May, Sep',
+      : item.intakes || item.intake || 'Jan, May, Sep',
     transferSupport:
+      item.eligibility ||
       item.transferSupport ||
       item.onshoreSupport ||
       'Onshore transfer & course change supported',
     programs: Array.isArray(item.programs)
       ? item.programs
-      : item.popularPrograms || ['Business', 'IT & Computing', 'Engineering'],
+      : [item.universityName, item.level, item.applicationFee].filter(Boolean),
     pgwpOrVisaNote:
-      item.visaNote || item.postStudyNote || 'Check eligibility with advisor',
+      item.duration ||
+      item.visaNote ||
+      item.postStudyNote ||
+      'Check eligibility with advisor',
   }));
 }
 
@@ -88,6 +102,7 @@ export default function UniversitiesPage({ onNavigate }) {
       const matchesQuery =
         !q ||
         inst.name.toLowerCase().includes(q) ||
+        inst.universityName.toLowerCase().includes(q) ||
         inst.city.toLowerCase().includes(q) ||
         inst.country.toLowerCase().includes(q) ||
         inst.programs.some((p) => String(p).toLowerCase().includes(q));
@@ -116,7 +131,8 @@ export default function UniversitiesPage({ onNavigate }) {
           access_key: WEB3FORMS_ACCESS_KEY,
           subject: `Institution Inquiry: ${activeInstitution.name} (${activeInstitution.country})`,
           from_name: 'Onshore Admissions Universities Page',
-          institution: activeInstitution.name,
+          institution: activeInstitution.universityName || activeInstitution.name,
+          course: activeInstitution.name,
           country: activeInstitution.country,
           ...formState,
         }),
@@ -272,6 +288,11 @@ export default function UniversitiesPage({ onNavigate }) {
                       <h2 className="text-xl font-bold text-slate-900 mt-1">
                         {inst.name}
                       </h2>
+                      {inst.universityName && (
+                        <p className="text-xs font-semibold text-slate-600 mt-0.5">
+                          {inst.universityName}
+                        </p>
+                      )}
                     </div>
                     <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 shrink-0">
                       {inst.type}
