@@ -214,31 +214,23 @@ function detectPortalModeFromUrl() {
 }
 
 async function sendFormSubmitEmail(payload) {
-  const endpoint = `https://formsubmit.co/ajax/${ALERT_EMAIL}`;
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetch('https://api.web3forms.com/submit', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify(payload),
-      keepalive: true,
+      body: JSON.stringify({
+        access_key: '37257863-3b36-4456-a110-a04fe32b8272',
+        subject: payload._subject || 'New Alert - Onshore Admissions',
+        from_name: 'Onshore Admissions Portal',
+        ...payload,
+      }),
     });
-    if (res.ok) return true;
-  } catch (_) {}
-
-  try {
-    await fetch(endpoint, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      keepalive: true,
-    });
-    return true;
+    const data = await res.json();
+    console.log('Email alert response:', data);
+    return data.success === true;
   } catch (err) {
     console.error('Email alert error:', err);
     return false;
