@@ -10,12 +10,16 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { universities as rawUniversities } from './universitiesData';
+import * as universitiesDataModule from './universitiesData';
 
 const WEB3FORMS_ACCESS_KEY = '37257863-3b36-4456-a110-a04fe32b8272';
 
 const COUNTRIES = ['All', 'Canada', 'Australia', 'USA', 'UK'];
-
+const rawUniversities =
+  universitiesDataModule.universities ||
+  universitiesDataModule.UNIVERSITIES ||
+  universitiesDataModule.default ||
+  [];
 function normalizeCountry(value = '') {
   const v = value.toLowerCase().trim();
   if (v.includes('united states') || v === 'usa' || v === 'us') return 'USA';
@@ -26,7 +30,7 @@ function normalizeCountry(value = '') {
 }
 
 function normalizeList(list = []) {
-  const items = Array.isArray(list) ? rawUniversities : [];
+  const items = Array.isArray(list) ? list : [];
   return items.map((item, idx) => ({
     id: item.id ?? idx + 1,
     name: item.name || item.institution || 'Partner Institution',
